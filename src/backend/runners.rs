@@ -11,12 +11,31 @@ pub const SYSTEM_RUNNER: &str = "System";
 const BUTTER_RUNNER_MANIFEST: &str = "runner.toml";
 
 pub fn onca_rosemary_executable() -> PathBuf {
-    gtk::glib::home_dir()
+    let dev_build = gtk::glib::home_dir()
         .join("Projects")
         .join("rosemary-fork")
         .join("target")
         .join("release")
-        .join("rosemary")
+        .join("rosemary");
+    if dev_build.is_file() {
+        return dev_build;
+    }
+    let installed = gtk::glib::user_data_dir()
+        .join("onca")
+        .join("engine")
+        .join("bin")
+        .join("rosemary");
+    if installed.is_file() {
+        return installed;
+    }
+    let bin_installed = gtk::glib::home_dir()
+        .join(".local")
+        .join("bin")
+        .join("onca-rosemary");
+    if bin_installed.is_file() {
+        return bin_installed;
+    }
+    installed
 }
 
 #[derive(Debug, Clone)]

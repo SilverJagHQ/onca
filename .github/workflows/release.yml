@@ -2,152 +2,242 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v0.1.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: onca-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  version:
-    name: Read version
-    if: startsWith(github.event.head_commit.message, 'release:')
+  build-launcher:
+    name: Build Onca launcher (x86_64)
     runs-on: ubuntu-24.04
-    outputs:
-      tag: ${{ steps.version.outputs.tag }}
-      prerelease: ${{ steps.version.outputs.prerelease }}
+    container:
+      image: debian:forky
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential ca-certificates clang curl git lld pkg-config \
+            libadwaita-1-dev libgtk-4-dev libgtk4-layer-shell-dev \
+            libsoup-3.0-dev libwebkitgtk-6.0-dev
+
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build quadra and quadra-web-window
+        run: cargo build --release --workspace --locked
+
+      - name: Stage launcher binaries
+        run: |
+          mkdir -p stage-launcher/bin
+          install -Dm755 target/release/quadra stage-launcher/bin/quadra
+          install -Dm755 target/release/quadra-web-window stage-launcher/bin/quadra-web-window
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: onca-launcher-x86_64
+          path: stage-launcher/
+          if-no-files-found: error
+
+  build-engine:
+    name: Build onca-engine (x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SDL_VERSION: "3.4.22"
+      SDL_SHA256: 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+    steps:
+      - name: Resolve onca-engine ref
+        id: engine_ref
+        run: |
+          if [ -n "${{ inputs.tag }}" ]; then
+            echo "ref=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "ref=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout SilverJagHQ/onca-engine
+        uses: actions/checkout@v7
+        with:
+          repository: SilverJagHQ/onca-engine
+          ref: ${{ steps.engine_ref.outputs.ref }}
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config \
+            libcurl4-openssl-dev zlib1g-dev libxkbcommon-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev libjack-dev libsndio-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
+            libxss-dev libxtst-dev libwayland-dev libdecor-0-dev libdrm-dev libgbm-dev \
+            libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev libdbus-1-dev \
+            libibus-1.0-dev libudev-dev
+
+      - name: Build SDL 3.4.22
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL3-${SDL_VERSION}.tar.gz"
+          echo "${SDL_SHA256}  SDL3-${SDL_VERSION}.tar.gz" | sha256sum --check
+          tar -xzf "SDL3-${SDL_VERSION}.tar.gz"
+          cmake -G Ninja -S "SDL3-${SDL_VERSION}" -B sdl-build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl" \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DSDL_DEPS_SHARED=ON \
+            -DSDL_STATIC=OFF \
+            -DSDL_TEST_LIBRARY=OFF
+          cmake --build sdl-build --parallel "$(nproc)"
+          cmake --install sdl-build --strip
+          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/sdl/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build rosemary runtime
+        run: |
+          cargo rustc --locked --release --package rosemary --bin rosemary -- \
+            -C 'link-arg=-Wl,-rpath,$ORIGIN/../lib'
+
+      - name: Stage and verify onca-engine
+        run: |
+          set -euo pipefail
+          install -Dm755 target/release/rosemary stage-engine/onca-engine/bin/rosemary
+          install -Dm755 "$RUNNER_TEMP/sdl/lib/libSDL3.so.0" stage-engine/onca-engine/lib/libSDL3.so.0
+          install -Dm644 LICENSE stage-engine/onca-engine/LICENSE
+          install -Dm644 "$RUNNER_TEMP/SDL3-${SDL_VERSION}/LICENSE.txt" stage-engine/onca-engine/LICENSE.SDL3
+          readelf -d stage-engine/onca-engine/bin/rosemary | grep -F 'RUNPATH' | grep -F '[$ORIGIN/../lib]'
+          export HOME="$RUNNER_TEMP/home" ROSEMARY_PREFIX_SETUP=none
+          mkdir -p "$HOME"
+          out=$(stage-engine/onca-engine/bin/rosemary run /nonexistent 2>&1 || true)
+          echo "$out"
+          grep -q "No such file" <<<"$out"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: onca-engine-x86_64
+          path: stage-engine/
+          if-no-files-found: error
+
+  release:
+    name: Package & Publish GitHub Release
+    needs: [build-launcher, build-engine]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Read version
-        id: version
+      - name: Resolve release tag
+        id: meta
         run: |
-          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
-          tag="v$version"
-          if git rev-parse --quiet --verify "refs/tags/$tag" > /dev/null; then
-            echo "::error::Tag $tag already exists, bump the version in Cargo.toml"
-            exit 1
+          if [ -n "${{ inputs.tag }}" ]; then
+            tag="${{ inputs.tag }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            tag="${GITHUB_REF#refs/tags/}"
+          else
+            tag="v0.1.0-dev-$(git rev-parse --short HEAD)"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if [[ "$version" == *-* ]]; then
+          if [[ "$tag" == *-* ]]; then
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
-  appimage:
-    name: AppImage
-    needs: version
-    uses: ./.github/workflows/appimage.yml
-    with:
-      release: true
-
-  tarball:
-    name: Tarball
-    needs: version
-    uses: ./.github/workflows/tarball.yml
-    with:
-      release: true
-
-  gentoo:
-    name: Gentoo
-    needs: version
-    uses: ./.github/workflows/gentoo.yml
-    with:
-      release: true
-
-  flatpak:
-    name: Flatpak
-    needs: version
-    uses: ./.github/workflows/flatpak.yml
-    permissions:
-      contents: write
-    with:
-      release: true
-
-  release:
-    name: Create release
-    needs: [version, appimage, tarball, gentoo, flatpak]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          fetch-depth: 0
-
-      - name: Write release notes from commit logs
-        run: |
-          if previous_tag="$(git describe --tags --abbrev=0 HEAD^ 2> /dev/null)"; then
-            range="$previous_tag..HEAD"
-          else
-            range="HEAD"
-          fi
-          git log --no-merges --pretty='- %s (%h)' "$range" > release-notes.md
-          cat release-notes.md
+          name: onca-launcher-x86_64
+          path: artifacts/launcher
 
       - uses: actions/download-artifact@v8
         with:
-          path: artifacts
+          name: onca-engine-x86_64
+          path: artifacts/engine
 
-      - name: Name release files after the version
+      - name: Package tarball and generate SHA256SUMS
         env:
-          TAG: ${{ needs.version.outputs.tag }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          mkdir release-files
-          for arch in x86_64 aarch64; do
-            cp "$(find artifacts -type f -path "*$arch*" -name '*.AppImage' | head -n1)" "release-files/Quadra-$TAG-$arch.AppImage"
-            cp "$(find artifacts -type f -path "*$arch*" -name '*.flatpak' | head -n1)" "release-files/Quadra-$TAG-$arch.flatpak"
-            cp "$(find artifacts -type f -path "*$arch*" -name '*.tar.gz' | head -n1)" "release-files/Quadra-$TAG-$arch.tar.gz"
-          done
-          cp "$(find artifacts -type f -name '*.ebuild' | head -n1)" "release-files/quadra-${TAG#v}.ebuild"
-          (cd release-files && sha256sum Quadra-* quadra-* > SHA256SUMS)
-          ls -la release-files
-          cat release-files/SHA256SUMS
+          set -euo pipefail
+          root="staging/Onca-x86_64"
+          mkdir -p "$root/bin" "$root/share/applications" "$root/share/icons" release-files
 
-      - name: Create tag and release
+          install -Dm755 artifacts/launcher/bin/quadra "$root/bin/quadra"
+          install -Dm755 artifacts/launcher/bin/quadra-web-window "$root/bin/quadra-web-window"
+          cp -a artifacts/engine/onca-engine "$root/onca-engine"
+          install -Dm644 data/org.quadrahq.Quadra.desktop "$root/share/applications/org.quadrahq.Quadra.desktop"
+          install -Dm644 data/icons/onca.svg "$root/share/icons/onca.svg"
+          cp -a data/icons/hicolor "$root/share/icons/"
+          install -Dm644 LICENSE "$root/LICENSE"
+
+          archive="Onca-${TAG}-x86_64.tar.gz"
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+            -C staging -czf "release-files/${archive}" Onca-x86_64
+          install -Dm644 data/icons/onca.svg release-files/onca.svg
+          install -Dm755 install.sh release-files/install.sh
+
+          (
+            cd release-files
+            sha256sum "${archive}" onca.svg install.sh > SHA256SUMS
+            sha256sum --check SHA256SUMS
+          )
+          ls -lh release-files
+
+      - name: Write release notes
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          cat > release-notes.md <<EOF
+          ## Onca ${TAG}
+
+          Linux Roblox launcher (\`quadra\` + \`quadra-web-window\`, MIT) bundled with **onca-engine** (\`rosemary\` + SDL 3.4.22, GPL-3.0).
+
+          ### Quick Userspace Install (No Root Required)
+
+          \`\`\`sh
+          curl -fsSL https://raw.githubusercontent.com/SilverJagHQ/onca/main/install.sh | bash
+          \`\`\`
+
+          ### Included Assets
+          - \`Onca-${TAG}-x86_64.tar.gz\` — Release binaries, \`onca-engine\`, desktop entry, and hicolor icons
+          - \`onca.svg\` — Vector emblem
+          - \`SHA256SUMS\` — SHA-256 verification checksums
+          EOF
+
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.version.outputs.tag }}
-          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
         run: |
-          gh release create "$TAG" release-files/* \
-            --target "$GITHUB_SHA" \
-            --title "$TAG" \
-            --notes-file release-notes.md \
-            --prerelease="$PRERELEASE"
-
-  nix:
-    name: Pin the Nix flake
-    needs: [version, release]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: main
-
-      - uses: cachix/install-nix-action@v32
-        with:
-          github_access_token: ${{ github.token }}
-
-      - name: Pin the flake to the new tag
-        env:
-          TAG: ${{ needs.version.outputs.tag }}
-        run: |
-          pinned="$(sed -n 's|.*"github:QuadraHQ/quadra/\(v[^"]*\)".*|\1|p' flake.nix)"
-          sed -i "s|${pinned//./\\.}|$TAG|g" flake.nix
-          nix flake lock
-
-      - name: Commit
-        env:
-          TAG: ${{ needs.version.outputs.tag }}
-        run: |
-          if git diff --quiet -- flake.nix flake.lock; then
-            echo "Already up to date"
-            exit 0
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-files/* --clobber
+          else
+            args=(release create "$TAG" release-files/* --target "$GITHUB_SHA" --title "Onca $TAG" --notes-file release-notes.md)
+            if [ "$PRERELEASE" = "true" ]; then
+              args+=(--prerelease)
+            fi
+            gh "${args[@]}"
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "nix: pin the flake to $TAG" -- flake.nix flake.lock
-          git pull --rebase origin main
-          git push origin HEAD:main

@@ -284,10 +284,11 @@
         <span>ONCA</span>
       </div>
       <nav class="links">
+        <a href="#install">Install</a>
         <a href="#pipeline">Pipeline</a>
         <a href="#build">Build</a>
-        <a href="https://github.com/silverjagHQ/onca">Launcher Repo</a>
-        <a href="https://github.com/silverjagHQ/onca-engine">Engine Repo</a>
+        <a href="https://github.com/SilverJagHQ/onca/releases">Releases</a>
+        <a href="https://github.com/SilverJagHQ/onca-engine">Engine</a>
       </nav>
     </header>
 
@@ -301,8 +302,9 @@
           High-precision Vulkan Roblox launcher and compute post-processing pipeline for Linux — combining a brushed-silver GTK4/Libadwaita interface with real-time 3D VBAO, AgX tone mapping, Lanczos-2 supersampling, RCAS, and NVIDIA Reflex.
         </p>
         <div class="actions">
-          <a class="btn btn-primary" href="https://github.com/silverjagHQ/onca">View on GitHub</a>
-          <a class="btn btn-secondary" href="https://github.com/silverjagHQ/onca-engine">Explore onca-engine</a>
+          <a class="btn btn-primary" href="#install">Quick Install</a>
+          <a class="btn btn-secondary" href="https://github.com/SilverJagHQ/onca">GitHub (onca)</a>
+          <a class="btn btn-secondary" href="https://github.com/SilverJagHQ/onca-engine">onca-engine</a>
         </div>
         <div class="pipeline-strip" aria-label="Vulkan pipeline stages">
           <span class="pill">16x AF &amp; NEGATIVE LOD</span>
@@ -345,15 +347,23 @@
         </div>
       </section>
 
+      <section id="install">
+        <h2 class="section-title">Quick Userspace Install</h2>
+        <div class="code-panel">
+<pre><span class="cm"># Verifies SHA256SUMS, installs quadra, quadra-web-window &amp; onca-engine into ~/.local (no root)</span>
+<span class="kw">curl</span> -fsSL https://raw.githubusercontent.com/SilverJagHQ/onca/main/install.sh | bash</pre>
+        </div>
+      </section>
+
       <section id="build">
         <h2 class="section-title">Build from Source</h2>
         <div class="code-panel">
 <pre><span class="cm"># 1. Build onca-engine (Vulkan runtime, GPL-3.0)</span>
-<span class="kw">git clone</span> -b rtx-ultra https://github.com/silverjagHQ/onca-engine.git ~/Projects/rosemary-fork
+<span class="kw">git clone</span> https://github.com/SilverJagHQ/onca-engine.git ~/Projects/rosemary-fork
 <span class="kw">cd</span> ~/Projects/rosemary-fork &amp;&amp; cargo build --release --locked --package rosemary --bin rosemary
 
 <span class="cm"># 2. Build &amp; launch Onca (GTK4 launcher, MIT)</span>
-<span class="kw">git clone</span> -b rtx-ultra https://github.com/silverjagHQ/onca.git ~/Projects/Quadra
+<span class="kw">git clone</span> https://github.com/SilverJagHQ/onca.git ~/Projects/Quadra
 <span class="kw">cd</span> ~/Projects/Quadra &amp;&amp; cargo build --release --workspace --locked
 ./target/release/quadra</pre>
         </div>
