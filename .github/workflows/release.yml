@@ -211,7 +211,14 @@ jobs:
           cat > release-notes.md <<EOF
           ## Onca ${TAG}
 
-          Linux Roblox launcher (\`quadra\` + \`quadra-web-window\`, MIT) bundled with **onca-engine** (\`rosemary\` + SDL 3.4.22, GPL-3.0).
+          Run the **native macOS Roblox client directly on Linux** via Mach-O execution and Metal-to-Vulkan translation through **onca-engine** — no Wine, no Waydroid/Android container, and no VM overhead.
+
+          ### Highlights
+          - **Texture Crispness:** Up to 16× Anisotropic Filtering, automatic negative mipmap LOD bias scaling, and trilinear mip upgrade.
+          - **Linear-Light Supersampling & Sharpening:** \`1.00x\`–\`2.00x\` internal render scaling with separable anti-ringing Lanczos-2 into FP16, optional FXAA 3.11 at native \`1.00x\`, and luma-preserving AMD FidelityFX RCAS with 2D UI edge protection and IGN dithering.
+          - **3D-Only VBAO & Calibrated AgX:** Visibility-Bitmask GTAO with Jimenez multi-bounce AO, depth-active draw filtering, temporal hysteresis, and a GPU flat-depth guard so 2D HUDs and loading screens stay flicker-free; dual HDR/LDR AgX & AgX Punchy with ratio-preserving LDR expansion, C¹ highlight shoulder, and temporal glare hue-anchoring.
+          - **Low-Latency Sync & Clean Presentation:** \`VK_NV_low_latency2\` (NVIDIA Reflex) with automatic fallback frame pacing on AMD/Intel GPUs, runtime present-mode overrides, crisp 90° edge-to-edge presentation, and live \`Insert\` overlay synced to \`~/.config/onca/rtx_ultra.toml\`.
+          - **Launcher UX:** Obsidian & brushed-silver GTK4/Libadwaita UI, first-run setup wizard with procedural 48 kHz stereo DSP chime, Recent Games / Rejoin Last Server, \`GlobalBasicSettings_13.xml\` sync, and automatic NVIDIA \`WEBKIT_DISABLE_DMABUF_RENDERER=1\` fix.
 
           ### Quick Userspace Install (No Root Required)
 
@@ -219,10 +226,21 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/SilverJagHQ/onca/main/install.sh | bash
           \`\`\`
 
-          ### Included Assets
-          - \`Onca-${TAG}-x86_64.tar.gz\` — Release binaries, \`onca-engine\`, desktop entry, and hicolor icons
-          - \`onca.svg\` — Vector emblem
-          - \`SHA256SUMS\` — SHA-256 verification checksums
+          ### Manual Checksum Verification
+
+          \`\`\`sh
+          curl -fsSLO https://github.com/SilverJagHQ/onca/releases/download/${TAG}/Onca-${TAG}-x86_64.tar.gz
+          curl -fsSLO https://github.com/SilverJagHQ/onca/releases/download/${TAG}/SHA256SUMS
+          sha256sum --ignore-missing --check SHA256SUMS
+          \`\`\`
+
+          ### Runtime Requirements
+          - \`x86_64\` Linux with Vulkan ICD driver (NVIDIA, AMD RADV, or Intel ANV)
+          - GTK 4.18+, Libadwaita 1.9+, and WebKitGTK 6.0 (SDL 3.4.22 is bundled alongside \`onca-engine\` in CI tarballs)
+
+          ### Licensing
+          - **Onca Launcher** (\`quadra\`, \`quadra-web-window\`): **MIT License** (forked from QuadraHQ/Quadra)
+          - **onca-engine** (\`rosemary\`): **GPL-3.0** (forked from QuadraHQ/rosemary-fork / microlift/rosemary)
           EOF
 
       - name: Publish GitHub Release

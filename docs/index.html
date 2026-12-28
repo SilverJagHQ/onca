@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ONCA — High-Precision Vulkan Roblox Runtime for Linux</title>
-  <meta name="description" content="Onca is a GTK4/Libadwaita Linux Roblox launcher paired with onca-engine, featuring Lanczos-2 supersampling, RCAS, 3D-only VBAO, AgX tone mapping, NVIDIA Reflex, and a live Vulkan tuning overlay.">
+  <title>ONCA — Native macOS Roblox Client on Linux (Metal-to-Vulkan)</title>
+  <meta name="description" content="Onca runs the native macOS Roblox client directly on Linux via Mach-O execution and Metal-to-Vulkan translation through onca-engine — no Wine, no Waydroid, no VM overhead — with Lanczos-2 supersampling, RCAS, 3D-only VBAO, AgX tone mapping, and NVIDIA Reflex.">
   <link rel="icon" type="image/svg+xml" href="onca.svg">
   <style>
     :root {
@@ -119,11 +119,31 @@
       color: transparent;
     }
 
+    .arch-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      letter-spacing: 0.05em;
+      color: var(--platinum);
+      background: rgba(248, 250, 252, 0.06);
+      border: 1px solid var(--border-strong);
+    }
+
     .tagline {
-      max-width: 660px;
-      margin: 18px auto 0;
-      font-size: 1.08rem;
+      max-width: 700px;
+      margin: 16px auto 0;
+      font-size: 1.06rem;
       color: var(--muted);
+    }
+
+    .tagline strong {
+      color: var(--platinum);
+      font-weight: 600;
     }
 
     .actions {
@@ -298,8 +318,9 @@
           <img class="emblem" src="onca.svg" alt="Onca emblem">
         </div>
         <h1 class="wordmark">ONCA</h1>
+        <div class="arch-badge">NATIVE macOS CLIENT ON LINUX · NO WINE · NO WAYDROID · NO VM</div>
         <p class="tagline">
-          High-precision Vulkan Roblox launcher and compute post-processing pipeline for Linux — combining a brushed-silver GTK4/Libadwaita interface with real-time 3D VBAO, AgX tone mapping, Lanczos-2 supersampling, RCAS, and NVIDIA Reflex.
+          Run the <strong>native macOS Roblox client directly on Linux</strong> via Mach-O execution and Metal-to-Vulkan translation through <a href="https://github.com/SilverJagHQ/onca-engine">onca-engine</a> — zero Wine, Android container, or VM overhead — enhanced with real-time 3D VBAO, AgX tone mapping, Lanczos-2 supersampling, RCAS, and NVIDIA Reflex.
         </p>
         <div class="actions">
           <a class="btn btn-primary" href="#install">Quick Install</a>

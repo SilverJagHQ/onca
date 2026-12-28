@@ -5,8 +5,12 @@
 <h1 align="center">O N C A</h1>
 
 <p align="center">
-  <strong>High-precision Vulkan Roblox launcher and graphics pipeline for Linux.</strong><br>
-  GTK4 / Libadwaita launcher paired with <a href="https://github.com/SilverJagHQ/onca-engine">onca-engine</a>.
+  <strong>Run the native macOS Roblox client directly on Linux — Mach-O execution + Metal-to-Vulkan translation via <a href="https://github.com/SilverJagHQ/onca-engine">onca-engine</a>.</strong><br>
+  No Wine · No Waydroid / Android container · No VM overhead.
+</p>
+
+<p align="center">
+  Onca pairs a brushed-silver GTK4 / Libadwaita launcher with a custom Vulkan compute post-processing and low-latency Metal-to-Vulkan runtime built directly around the macOS Roblox client on Linux.
 </p>
 
 <p align="center">
