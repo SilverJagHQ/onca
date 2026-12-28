@@ -20,6 +20,7 @@ mod flatpak_override;
 pub mod fonts;
 mod game_activity;
 mod game_details;
+pub mod game_profiles;
 mod gpus;
 mod handlers;
 mod launch;

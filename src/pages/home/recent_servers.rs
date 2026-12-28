@@ -1,4 +1,6 @@
 use crate::backend;
+use crate::backend::game_profiles;
+use crate::backend::rtx_config::HardwareProfile;
 use crate::state::{AppState, Client, PlayedGame};
 use adw::prelude::*;
 use gtk::glib;
@@ -98,7 +100,7 @@ pub fn recent_servers_card(state: &AppState) -> gtk::Box {
         .hexpand(true)
         .build();
     let header_hint = gtk::Label::builder()
-        .label("Quick Rejoin")
+        .label("Per-Game Preset · Quick Rejoin")
         .css_classes(["dimmed", "caption"])
         .build();
     let header = gtk::Box::builder()
@@ -117,7 +119,7 @@ pub fn recent_servers_card(state: &AppState) -> gtk::Box {
         .orientation(gtk::Orientation::Vertical)
         .spacing(10)
         .css_classes(["onca-card"])
-        .width_request(460)
+        .width_request(560)
         .halign(gtk::Align::Center)
         .margin_top(10)
         .build();
@@ -144,7 +146,7 @@ fn populate_recent_list(list: &gtk::Box, state: &AppState) {
     let history = state.server_history();
     if history.0.is_empty() {
         let empty = gtk::Label::builder()
-            .label("No recent servers yet. Join any experience to unlock one-click Rejoin here.")
+            .label("No recent servers yet. Join any experience to unlock one-click Rejoin and per-game presets here.")
             .css_classes(["dimmed", "caption"])
             .wrap(true)
             .xalign(0.0)
@@ -154,8 +156,13 @@ fn populate_recent_list(list: &gtk::Box, state: &AppState) {
     }
 
     let can_join = state.can_play() && !state.busy() && !state.is_running(Client::Player);
+    let saved_profiles = game_profiles::load();
+    let mut profile_labels = vec!["Default"];
+    for profile in HardwareProfile::ALL {
+        profile_labels.push(profile.short_label());
+    }
 
-    for game in history.0.iter().take(3) {
+    for game in history.0.iter().take(4) {
         let name = gtk::Label::builder()
             .label(display_game_name(game))
             .css_classes(["heading"])
@@ -181,13 +188,42 @@ fn populate_recent_list(list: &gtk::Box, state: &AppState) {
         labels.append(&name);
         labels.append(&detail);
 
+        let place_id = game.place_id;
+        let selected_idx = saved_profiles
+            .get(&place_id)
+            .and_then(|p| HardwareProfile::ALL.iter().position(|item| item == p))
+            .map_or(0, |idx| (idx + 1) as u32);
+        let profile_picker = gtk::DropDown::builder()
+            .model(&gtk::StringList::new(&profile_labels))
+            .selected(selected_idx)
+            .valign(gtk::Align::Center)
+            .tooltip_text("Per-game graphics preset override (~/.config/onca/profiles.toml)")
+            .build();
+        profile_picker.connect_selected_notify(glib::clone!(
+            #[weak]
+            state,
+            move |dropdown| {
+                let sel = dropdown.selected();
+                let picked = if sel == 0 {
+                    None
+                } else {
+                    HardwareProfile::ALL.get((sel - 1) as usize).copied()
+                };
+                if let Err(error) = game_profiles::set(place_id, picked) {
+                    state.report_error(&format!(
+                        "Couldn't save ~/.config/onca/profiles.toml: {error:#}"
+                    ));
+                }
+            }
+        ));
+
         let row = gtk::Box::builder()
             .orientation(gtk::Orientation::Horizontal)
-            .spacing(10)
+            .spacing(8)
             .build();
         row.append(&labels);
+        row.append(&profile_picker);
 
-        let place_id = game.place_id;
         if let Some(server) = game.servers.first() {
             let job_id = server.job_id.clone();
             let rejoin_btn = gtk::Button::builder()

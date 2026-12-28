@@ -243,8 +243,8 @@ fn build_wizard_stage(
     emblem: &OncaEmblem,
     chime_handle: &Rc<RefCell<Option<ChimeHandle>>>,
 ) -> gtk::Widget {
-    let selected_profile = Rc::new(Cell::new(HardwareProfile::RtxUltra));
-    let draft_config = Rc::new(RefCell::new(HardwareProfile::RtxUltra.config()));
+    let selected_profile = Rc::new(Cell::new(HardwareProfile::UltraQuality));
+    let draft_config = Rc::new(RefCell::new(HardwareProfile::UltraQuality.config()));
     let draft_force_max = Rc::new(Cell::new(true));
     let syncing = Rc::new(Cell::new(false));
 
@@ -260,12 +260,13 @@ fn build_wizard_stage(
         .xalign(0.0)
         .build();
 
-    let profile_box = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(8)
+    let profile_grid = gtk::Grid::builder()
+        .column_spacing(8)
+        .row_spacing(8)
+        .column_homogeneous(true)
         .build();
 
-    let fps_adjustment = gtk::Adjustment::new(165.0, 0.0, 360.0, 5.0, 30.0, 0.0);
+    let fps_adjustment = gtk::Adjustment::new(0.0, 0.0, 360.0, 5.0, 30.0, 0.0);
     let fps_row = adw::SpinRow::builder()
         .title("FPS Cap")
         .subtitle("0 leaves framerate uncapped; synced to Roblox FramerateCap on launch")
@@ -276,9 +277,9 @@ fn build_wizard_stage(
     let present_labels: Vec<&str> = RtxPresentMode::ALL.iter().map(|m| m.label()).collect();
     let present_row = adw::ComboRow::builder()
         .title("Present Mode / V-Sync")
-        .subtitle("Mailbox is tear-free; Immediate gives lowest latency")
+        .subtitle("Auto / Mailbox is tear-free; Immediate gives lowest latency")
         .model(&gtk::StringList::new(&present_labels))
-        .selected(RtxPresentMode::Mailbox.index())
+        .selected(RtxPresentMode::Auto.index())
         .build();
 
     let reflex_labels: Vec<&str> = RtxReflexMode::ALL.iter().map(|m| m.label()).collect();
@@ -352,10 +353,10 @@ fn build_wizard_stage(
     });
 
     let mut profile_buttons: Vec<(HardwareProfile, gtk::Button)> = Vec::new();
-    for profile in HardwareProfile::ALL {
+    for (idx, profile) in HardwareProfile::ALL.into_iter().enumerate() {
         let title_label = gtk::Label::builder()
             .label(profile.title())
-            .css_classes(["title-4"])
+            .css_classes(["heading"])
             .xalign(0.0)
             .build();
         let desc_label = gtk::Label::builder()
@@ -374,11 +375,12 @@ fn build_wizard_stage(
         let card = gtk::Button::builder()
             .child(&inner)
             .css_classes(["onca-profile-card"])
+            .hexpand(true)
             .build();
-        if profile == HardwareProfile::RtxUltra {
+        if profile == HardwareProfile::UltraQuality {
             card.add_css_class("onca-profile-selected");
         }
-        profile_box.append(&card);
+        profile_grid.attach(&card, (idx % 2) as i32, (idx / 2) as i32, 1, 1);
         profile_buttons.push((profile, card));
     }
 
@@ -393,7 +395,7 @@ fn build_wizard_stage(
         card.connect_clicked(move |_| {
             selected_profile.set(profile);
             *draft_config.borrow_mut() = profile.config();
-            draft_force_max.set(profile == HardwareProfile::RtxUltra);
+            draft_force_max.set(profile.prefers_max_roblox_graphics());
             for (item_profile, button) in profile_buttons.iter() {
                 if *item_profile == profile {
                     button.add_css_class("onca-profile-selected");
@@ -538,12 +540,12 @@ fn build_wizard_stage(
         .build();
     body.append(&heading);
     body.append(&subheading);
-    body.append(&profile_box);
+    body.append(&profile_grid);
     body.append(&sync_group);
     body.append(&integration_group);
     body.append(&actions);
 
-    let clamp = adw::Clamp::builder().maximum_size(580).child(&body).build();
+    let clamp = adw::Clamp::builder().maximum_size(640).child(&body).build();
     gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .vexpand(true)

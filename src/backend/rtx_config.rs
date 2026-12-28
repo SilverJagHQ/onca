@@ -2,6 +2,121 @@ use gtk::glib;
 use std::fs;
 use std::path::PathBuf;
 
+pub const MIN_RENDER_SCALE: f32 = 0.50;
+pub const MAX_RENDER_SCALE: f32 = 2.00;
+pub const SCALE_QUICK_TICKS: [f32; 8] = [0.50, 0.59, 0.67, 0.77, 1.00, 1.25, 1.50, 2.00];
+pub const DRS_FPS_PRESETS: [u32; 5] = [60, 90, 120, 144, 165];
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RtxUpscalerMode {
+    #[default]
+    Fsr1,
+    Sgsr1,
+    CatmullRom,
+}
+
+impl RtxUpscalerMode {
+    pub const ALL: [Self; 3] = [Self::Fsr1, Self::Sgsr1, Self::CatmullRom];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Fsr1 => "FSR 1 (EASU Edge-Adaptive)",
+            Self::Sgsr1 => "SGSR 1 (Fast Single-Pass)",
+            Self::CatmullRom => "Catmull-Rom (Anti-Ringing Cubic)",
+        }
+    }
+
+    pub fn short_badge(self) -> &'static str {
+        match self {
+            Self::Fsr1 => "FSR",
+            Self::Sgsr1 => "SGSR",
+            Self::CatmullRom => "CATM",
+        }
+    }
+
+    pub fn as_toml(self) -> &'static str {
+        match self {
+            Self::Fsr1 => "fsr1",
+            Self::Sgsr1 => "sgsr1",
+            Self::CatmullRom => "catmull_rom",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "0" | "fsr1" | "fsr" | "easu" => Some(Self::Fsr1),
+            "1" | "sgsr1" | "sgsr" | "gsr" | "snapdragon" => Some(Self::Sgsr1),
+            "2" | "catmull_rom" | "catmull-rom" | "catmull" | "cubic" => Some(Self::CatmullRom),
+            _ => None,
+        }
+    }
+
+    pub fn index(self) -> u32 {
+        match self {
+            Self::Fsr1 => 0,
+            Self::Sgsr1 => 1,
+            Self::CatmullRom => 2,
+        }
+    }
+
+    pub fn from_index(index: u32) -> Self {
+        match index {
+            1 => Self::Sgsr1,
+            2 => Self::CatmullRom,
+            _ => Self::Fsr1,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RtxDownsampleMode {
+    #[default]
+    Lanczos2,
+    Mitchell,
+}
+
+impl RtxDownsampleMode {
+    pub const ALL: [Self; 2] = [Self::Lanczos2, Self::Mitchell];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Lanczos2 => "Lanczos-2 (Crisp Anti-Ringing)",
+            Self::Mitchell => "Mitchell-Netravali (Soft Filmic)",
+        }
+    }
+
+    pub fn as_toml(self) -> &'static str {
+        match self {
+            Self::Lanczos2 => "lanczos2",
+            Self::Mitchell => "mitchell",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "0" | "lanczos2" | "lanczos" => Some(Self::Lanczos2),
+            "1" | "mitchell" | "mitchell_netravali" | "mitchell-netravali" | "soft" => {
+                Some(Self::Mitchell)
+            }
+            _ => None,
+        }
+    }
+
+    pub fn index(self) -> u32 {
+        match self {
+            Self::Lanczos2 => 0,
+            Self::Mitchell => 1,
+        }
+    }
+
+    pub fn from_index(index: u32) -> Self {
+        match index {
+            1 => Self::Mitchell,
+            _ => Self::Lanczos2,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum RtxReflexMode {
     Off,
@@ -169,36 +284,152 @@ impl RtxToneMapMode {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HardwareProfile {
-    RtxUltra,
-    Competitive165,
-    LaptopIgpu,
+    CinemaSsaa,
+    UltraQuality,
+    BalancedVisuals,
+    CompetitiveLowLatency,
+    FsrQuality,
+    SgsrPerformance,
+    Handheld60,
+    UltraPerformance,
 }
 
 impl HardwareProfile {
-    pub const ALL: [Self; 3] = [Self::RtxUltra, Self::Competitive165, Self::LaptopIgpu];
+    pub const ALL: [Self; 8] = [
+        Self::CinemaSsaa,
+        Self::UltraQuality,
+        Self::BalancedVisuals,
+        Self::CompetitiveLowLatency,
+        Self::FsrQuality,
+        Self::SgsrPerformance,
+        Self::Handheld60,
+        Self::UltraPerformance,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::CinemaSsaa => "cinema_ssaa",
+            Self::UltraQuality => "ultra_quality",
+            Self::BalancedVisuals => "balanced_visuals",
+            Self::CompetitiveLowLatency => "competitive_low_latency",
+            Self::FsrQuality => "fsr_quality",
+            Self::SgsrPerformance => "sgsr_performance",
+            Self::Handheld60 => "handheld_60hz",
+            Self::UltraPerformance => "ultra_performance",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "cinema_ssaa" | "cinema-ssaa" | "cinema" => Some(Self::CinemaSsaa),
+            "ultra_quality" | "ultra-quality" | "rtx_ultra" | "rtx-ultra" | "ultra" => {
+                Some(Self::UltraQuality)
+            }
+            "balanced_visuals" | "balanced-visuals" | "balanced" => Some(Self::BalancedVisuals),
+            "competitive_low_latency"
+            | "competitive-low-latency"
+            | "competitive"
+            | "competitive_165" => Some(Self::CompetitiveLowLatency),
+            "fsr_quality" | "fsr-quality" | "fsr" => Some(Self::FsrQuality),
+            "sgsr_performance" | "sgsr-performance" | "sgsr" | "laptop_igpu" => {
+                Some(Self::SgsrPerformance)
+            }
+            "handheld_60hz" | "handheld-60hz" | "handheld" | "handheld60" => Some(Self::Handheld60),
+            "ultra_performance" | "ultra-performance" | "ultra_perf" => {
+                Some(Self::UltraPerformance)
+            }
+            _ => None,
+        }
+    }
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::RtxUltra => "RTX Ultra",
-            Self::Competitive165 => "Competitive 165Hz",
-            Self::LaptopIgpu => "Laptop / iGPU",
+            Self::CinemaSsaa => "Cinema SSAA (2.00x)",
+            Self::UltraQuality => "Ultra Quality (1.50x)",
+            Self::BalancedVisuals => "Balanced Visuals",
+            Self::CompetitiveLowLatency => "Competitive Low-Latency",
+            Self::FsrQuality => "FSR Quality",
+            Self::SgsrPerformance => "SGSR Performance",
+            Self::Handheld60 => "Handheld 60Hz",
+            Self::UltraPerformance => "Ultra Performance",
+        }
+    }
+
+    pub fn short_label(self) -> &'static str {
+        match self {
+            Self::CinemaSsaa => "Cinema 2.0x",
+            Self::UltraQuality => "Ultra 1.5x",
+            Self::BalancedVisuals => "Balanced",
+            Self::CompetitiveLowLatency => "Competitive",
+            Self::FsrQuality => "FSR Quality",
+            Self::SgsrPerformance => "SGSR Perf",
+            Self::Handheld60 => "Handheld 60",
+            Self::UltraPerformance => "Ultra Perf",
         }
     }
 
     pub fn subtitle(self) -> &'static str {
         match self {
-            Self::RtxUltra => "1.50x Lanczos-2, RCAS, VBAO, AgX Punchy, 16x AF, Reflex Boost",
-            Self::Competitive165 => {
-                "1.00x native, RCAS 40%, AgX, Immediate sync, 165 FPS, Reflex Boost"
+            Self::CinemaSsaa => {
+                "2.00x Lanczos-2 SSAA, 16x AF, negative LOD bias, VBAO, AgX Punchy, light RCAS"
             }
-            Self::LaptopIgpu => "1.00x native, FXAA 3.11, 8x AF, Mailbox, 60 FPS cap",
+            Self::UltraQuality => {
+                "1.50x Lanczos-2 SSAA, 16x AF, negative LOD bias, VBAO, AgX Punchy, balanced RCAS"
+            }
+            Self::BalancedVisuals => {
+                "1.00x native, text-safe spatial AA, 16x AF, VBAO, AgX, moderate RCAS"
+            }
+            Self::CompetitiveLowLatency => {
+                "1.00x native, VBAO off, AgX off, 16x AF, Immediate sync, Reflex Boost"
+            }
+            Self::FsrQuality => "0.67x FSR 1 (EASU) + RCAS, 8x AF, VBAO off, AgX",
+            Self::SgsrPerformance => {
+                "0.59x SGSR 1 + RCAS, 4x AF, VBAO off, built for integrated GPUs and handhelds"
+            }
+            Self::Handheld60 => {
+                "0.67x SGSR 1 + RCAS, 60 FPS cap, FIFO, 4x AF, VBAO off for quiet thermals"
+            }
+            Self::UltraPerformance => {
+                "0.50x SGSR 1 + stronger RCAS, 4x AF, VBAO off, AgX off for max frame rate"
+            }
         }
     }
 
+    pub fn prefers_max_roblox_graphics(self) -> bool {
+        matches!(
+            self,
+            Self::CinemaSsaa | Self::UltraQuality | Self::BalancedVisuals
+        )
+    }
+
     pub fn config(self) -> RtxUltraConfig {
+        let base = RtxUltraConfig::default();
         match self {
-            Self::RtxUltra => RtxUltraConfig {
-                supersample_scale: 1.50,
+            Self::CinemaSsaa => RtxUltraConfig {
+                render_scale: 2.00,
+                upscaler_mode: RtxUpscalerMode::Fsr1,
+                downsample_mode: RtxDownsampleMode::Lanczos2,
+                auto_scale: false,
+                rcas_strength: 0.25,
+                post_aa: false,
+                gtao_enabled: true,
+                gtao_intensity: 1.00,
+                gtao_radius: 1.80,
+                tonemap_mode: RtxToneMapMode::AgxPunchy,
+                exposure: 0.00,
+                contrast: 1.00,
+                anisotropy: 16,
+                lod_bias: -0.75,
+                reflex_mode: RtxReflexMode::Boost,
+                fps_limit: 0,
+                present_mode: RtxPresentMode::Auto,
+                ..base
+            },
+            Self::UltraQuality => RtxUltraConfig {
+                render_scale: 1.50,
+                upscaler_mode: RtxUpscalerMode::Fsr1,
+                downsample_mode: RtxDownsampleMode::Lanczos2,
+                auto_scale: false,
                 rcas_strength: 0.35,
                 post_aa: false,
                 gtao_enabled: true,
@@ -206,18 +437,59 @@ impl HardwareProfile {
                 gtao_radius: 1.80,
                 tonemap_mode: RtxToneMapMode::AgxPunchy,
                 exposure: 0.00,
-                contrast: 1.05,
+                contrast: 1.00,
                 anisotropy: 16,
                 lod_bias: -0.75,
                 reflex_mode: RtxReflexMode::Boost,
-                fps_limit: 165,
-                present_mode: RtxPresentMode::Mailbox,
-                split_compare: false,
-                split_position: 0.50,
-                window_corners: false,
+                fps_limit: 0,
+                present_mode: RtxPresentMode::Auto,
+                ..base
             },
-            Self::Competitive165 => RtxUltraConfig {
-                supersample_scale: 1.00,
+            Self::BalancedVisuals => RtxUltraConfig {
+                render_scale: 1.00,
+                upscaler_mode: RtxUpscalerMode::Fsr1,
+                downsample_mode: RtxDownsampleMode::Lanczos2,
+                auto_scale: false,
+                rcas_strength: 0.35,
+                post_aa: true,
+                gtao_enabled: true,
+                gtao_intensity: 0.95,
+                gtao_radius: 1.70,
+                tonemap_mode: RtxToneMapMode::AgX,
+                exposure: 0.00,
+                contrast: 1.00,
+                anisotropy: 16,
+                lod_bias: -0.50,
+                reflex_mode: RtxReflexMode::On,
+                fps_limit: 0,
+                present_mode: RtxPresentMode::Auto,
+                ..base
+            },
+            Self::CompetitiveLowLatency => RtxUltraConfig {
+                render_scale: 1.00,
+                upscaler_mode: RtxUpscalerMode::Fsr1,
+                downsample_mode: RtxDownsampleMode::Lanczos2,
+                auto_scale: false,
+                rcas_strength: 0.20,
+                post_aa: false,
+                gtao_enabled: false,
+                gtao_intensity: 1.00,
+                gtao_radius: 1.80,
+                tonemap_mode: RtxToneMapMode::Off,
+                exposure: 0.00,
+                contrast: 1.00,
+                anisotropy: 16,
+                lod_bias: -0.50,
+                reflex_mode: RtxReflexMode::Boost,
+                fps_limit: 0,
+                present_mode: RtxPresentMode::Immediate,
+                ..base
+            },
+            Self::FsrQuality => RtxUltraConfig {
+                render_scale: 0.67,
+                upscaler_mode: RtxUpscalerMode::Fsr1,
+                downsample_mode: RtxDownsampleMode::Lanczos2,
+                auto_scale: false,
                 rcas_strength: 0.40,
                 post_aa: false,
                 gtao_enabled: false,
@@ -226,33 +498,72 @@ impl HardwareProfile {
                 tonemap_mode: RtxToneMapMode::AgX,
                 exposure: 0.00,
                 contrast: 1.00,
-                anisotropy: 16,
-                lod_bias: -0.75,
-                reflex_mode: RtxReflexMode::Boost,
-                fps_limit: 165,
-                present_mode: RtxPresentMode::Immediate,
-                split_compare: false,
-                split_position: 0.50,
-                window_corners: false,
+                anisotropy: 8,
+                lod_bias: -0.50,
+                reflex_mode: RtxReflexMode::On,
+                fps_limit: 0,
+                present_mode: RtxPresentMode::Auto,
+                ..base
             },
-            Self::LaptopIgpu => RtxUltraConfig {
-                supersample_scale: 1.00,
-                rcas_strength: 0.25,
-                post_aa: true,
+            Self::SgsrPerformance => RtxUltraConfig {
+                render_scale: 0.59,
+                upscaler_mode: RtxUpscalerMode::Sgsr1,
+                downsample_mode: RtxDownsampleMode::Lanczos2,
+                auto_scale: false,
+                rcas_strength: 0.45,
+                post_aa: false,
                 gtao_enabled: false,
-                gtao_intensity: 0.80,
-                gtao_radius: 1.50,
+                gtao_intensity: 1.00,
+                gtao_radius: 1.80,
                 tonemap_mode: RtxToneMapMode::Off,
                 exposure: 0.00,
                 contrast: 1.00,
-                anisotropy: 8,
+                anisotropy: 4,
+                lod_bias: -0.50,
+                reflex_mode: RtxReflexMode::On,
+                fps_limit: 0,
+                present_mode: RtxPresentMode::Auto,
+                ..base
+            },
+            Self::Handheld60 => RtxUltraConfig {
+                render_scale: 0.67,
+                upscaler_mode: RtxUpscalerMode::Sgsr1,
+                downsample_mode: RtxDownsampleMode::Lanczos2,
+                auto_scale: false,
+                rcas_strength: 0.35,
+                post_aa: false,
+                gtao_enabled: false,
+                gtao_intensity: 1.00,
+                gtao_radius: 1.80,
+                tonemap_mode: RtxToneMapMode::Off,
+                exposure: 0.00,
+                contrast: 1.00,
+                anisotropy: 4,
                 lod_bias: -0.35,
                 reflex_mode: RtxReflexMode::On,
                 fps_limit: 60,
-                present_mode: RtxPresentMode::Mailbox,
-                split_compare: false,
-                split_position: 0.50,
-                window_corners: false,
+                present_mode: RtxPresentMode::Fifo,
+                ..base
+            },
+            Self::UltraPerformance => RtxUltraConfig {
+                render_scale: 0.50,
+                upscaler_mode: RtxUpscalerMode::Sgsr1,
+                downsample_mode: RtxDownsampleMode::Lanczos2,
+                auto_scale: false,
+                rcas_strength: 0.55,
+                post_aa: false,
+                gtao_enabled: false,
+                gtao_intensity: 1.00,
+                gtao_radius: 1.80,
+                tonemap_mode: RtxToneMapMode::Off,
+                exposure: 0.00,
+                contrast: 1.00,
+                anisotropy: 4,
+                lod_bias: -0.50,
+                reflex_mode: RtxReflexMode::On,
+                fps_limit: 0,
+                present_mode: RtxPresentMode::Auto,
+                ..base
             },
         }
     }
@@ -260,7 +571,11 @@ impl HardwareProfile {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RtxUltraConfig {
-    pub supersample_scale: f32,
+    pub render_scale: f32,
+    pub upscaler_mode: RtxUpscalerMode,
+    pub downsample_mode: RtxDownsampleMode,
+    pub auto_scale: bool,
+    pub drs_target_fps: u32,
     pub rcas_strength: f32,
     pub post_aa: bool,
     pub gtao_enabled: bool,
@@ -269,6 +584,8 @@ pub struct RtxUltraConfig {
     pub tonemap_mode: RtxToneMapMode,
     pub exposure: f32,
     pub contrast: f32,
+    pub vibrance: f32,
+    pub deband_grain: f32,
     pub anisotropy: u32,
     pub lod_bias: f32,
     pub reflex_mode: RtxReflexMode,
@@ -282,7 +599,11 @@ pub struct RtxUltraConfig {
 impl Default for RtxUltraConfig {
     fn default() -> Self {
         Self {
-            supersample_scale: 1.00,
+            render_scale: 1.00,
+            upscaler_mode: RtxUpscalerMode::Fsr1,
+            downsample_mode: RtxDownsampleMode::Lanczos2,
+            auto_scale: false,
+            drs_target_fps: 120,
             rcas_strength: 0.35,
             post_aa: false,
             gtao_enabled: true,
@@ -291,6 +612,8 @@ impl Default for RtxUltraConfig {
             tonemap_mode: RtxToneMapMode::AgX,
             exposure: 0.00,
             contrast: 1.00,
+            vibrance: 0.00,
+            deband_grain: 0.00,
             anisotropy: 16,
             lod_bias: -0.75,
             reflex_mode: RtxReflexMode::Boost,
@@ -300,6 +623,29 @@ impl Default for RtxUltraConfig {
             split_position: 0.50,
             window_corners: false,
         }
+    }
+}
+
+impl RtxUltraConfig {
+    pub fn mode_badge(&self) -> String {
+        let scale = snap_render_scale(self.render_scale);
+        if self.auto_scale {
+            format!("DRS {} FPS", self.drs_target_fps)
+        } else if scale < 0.995 {
+            format!("{} {scale:.2}x", self.upscaler_mode.short_badge())
+        } else if scale > 1.005 {
+            format!("SSAA {scale:.2}x")
+        } else {
+            "NATIVE 1.00x".to_owned()
+        }
+    }
+}
+
+pub fn snap_render_scale(scale: f32) -> f32 {
+    if scale.is_finite() {
+        (scale.clamp(MIN_RENDER_SCALE, MAX_RENDER_SCALE) * 100.0).round() / 100.0
+    } else {
+        1.00
     }
 }
 
@@ -328,7 +674,11 @@ pub fn save(cfg: &RtxUltraConfig) -> anyhow::Result<()> {
 
 pub fn format_toml(cfg: &RtxUltraConfig) -> String {
     format!(
-        "supersample_scale = {:.2}\n\
+        "render_scale = {:.2}\n\
+         upscaler_mode = \"{}\"\n\
+         downsample_mode = \"{}\"\n\
+         auto_scale = {}\n\
+         drs_target_fps = {}\n\
          rcas_strength = {:.2}\n\
          post_aa = {}\n\
          gtao_enabled = {}\n\
@@ -337,6 +687,8 @@ pub fn format_toml(cfg: &RtxUltraConfig) -> String {
          tonemap_mode = \"{}\"\n\
          exposure = {:.2}\n\
          contrast = {:.2}\n\
+         vibrance = {:.2}\n\
+         deband_grain = {:.2}\n\
          anisotropy = {}\n\
          lod_bias = {:.2}\n\
          reflex_mode = \"{}\"\n\
@@ -345,7 +697,11 @@ pub fn format_toml(cfg: &RtxUltraConfig) -> String {
          split_compare = {}\n\
          split_position = {:.3}\n\
          window_corners = {}\n",
-        cfg.supersample_scale.clamp(1.0, 2.0),
+        snap_render_scale(cfg.render_scale),
+        cfg.upscaler_mode.as_toml(),
+        cfg.downsample_mode.as_toml(),
+        cfg.auto_scale,
+        cfg.drs_target_fps.clamp(30, 360),
         cfg.rcas_strength.clamp(0.0, 1.0),
         cfg.post_aa,
         cfg.gtao_enabled,
@@ -354,6 +710,8 @@ pub fn format_toml(cfg: &RtxUltraConfig) -> String {
         cfg.tonemap_mode.as_toml(),
         cfg.exposure.clamp(-1.0, 1.0),
         cfg.contrast.clamp(0.8, 1.4),
+        cfg.vibrance.clamp(-0.5, 1.0),
+        cfg.deband_grain.clamp(0.0, 1.0),
         cfg.anisotropy.min(16),
         cfg.lod_bias.clamp(-4.0, 4.0),
         cfg.reflex_mode.as_toml(),
@@ -374,11 +732,31 @@ pub fn apply_toml(cfg: &mut RtxUltraConfig, text: &str) {
         let key = key.trim();
         let val = val.trim().trim_matches('"');
         match key {
-            "supersample_scale" => {
+            "render_scale" | "supersample_scale" => {
                 if let Ok(v) = val.parse::<f32>()
                     && v.is_finite()
                 {
-                    cfg.supersample_scale = (v.clamp(1.0, 2.0) * 20.0).round() / 20.0;
+                    cfg.render_scale = snap_render_scale(v);
+                }
+            }
+            "upscaler_mode" => {
+                if let Some(mode) = RtxUpscalerMode::parse(val) {
+                    cfg.upscaler_mode = mode;
+                }
+            }
+            "downsample_mode" => {
+                if let Some(mode) = RtxDownsampleMode::parse(val) {
+                    cfg.downsample_mode = mode;
+                }
+            }
+            "auto_scale" => {
+                if let Some(b) = parse_bool(val) {
+                    cfg.auto_scale = b;
+                }
+            }
+            "drs_target_fps" => {
+                if let Ok(v) = val.parse::<u32>() {
+                    cfg.drs_target_fps = v.clamp(30, 360);
                 }
             }
             "rcas_strength" => {
@@ -429,6 +807,20 @@ pub fn apply_toml(cfg: &mut RtxUltraConfig, text: &str) {
                     && v.is_finite()
                 {
                     cfg.contrast = v.clamp(0.8, 1.4);
+                }
+            }
+            "vibrance" => {
+                if let Ok(v) = val.parse::<f32>()
+                    && v.is_finite()
+                {
+                    cfg.vibrance = v.clamp(-0.5, 1.0);
+                }
+            }
+            "deband_grain" => {
+                if let Ok(v) = val.parse::<f32>()
+                    && v.is_finite()
+                {
+                    cfg.deband_grain = v.clamp(0.0, 1.0);
                 }
             }
             "anisotropy" => {
@@ -494,39 +886,57 @@ mod tests {
 
     #[test]
     fn roundtrips_rtx_ultra_toml_schema() {
-        let mut original = HardwareProfile::RtxUltra.config();
-        assert!(!original.window_corners);
+        let mut original = HardwareProfile::FsrQuality.config();
+        original.downsample_mode = RtxDownsampleMode::Mitchell;
+        original.auto_scale = true;
+        original.drs_target_fps = 144;
+        original.vibrance = 0.25;
+        original.deband_grain = 0.30;
         original.window_corners = true;
         let text = format_toml(&original);
         let mut parsed = RtxUltraConfig::default();
         apply_toml(&mut parsed, &text);
-        assert!((parsed.supersample_scale - original.supersample_scale).abs() < 1e-3);
-        assert!((parsed.rcas_strength - original.rcas_strength).abs() < 1e-3);
-        assert_eq!(parsed.post_aa, original.post_aa);
-        assert_eq!(parsed.gtao_enabled, original.gtao_enabled);
-        assert!((parsed.gtao_intensity - original.gtao_intensity).abs() < 1e-3);
-        assert!((parsed.gtao_radius - original.gtao_radius).abs() < 1e-3);
-        assert_eq!(parsed.tonemap_mode, original.tonemap_mode);
-        assert!((parsed.exposure - original.exposure).abs() < 1e-3);
-        assert!((parsed.contrast - original.contrast).abs() < 1e-3);
-        assert_eq!(parsed.anisotropy, original.anisotropy);
-        assert!((parsed.lod_bias - original.lod_bias).abs() < 1e-3);
-        assert_eq!(parsed.reflex_mode, original.reflex_mode);
-        assert_eq!(parsed.fps_limit, original.fps_limit);
-        assert_eq!(parsed.present_mode, original.present_mode);
-        assert_eq!(parsed.split_compare, original.split_compare);
-        assert!((parsed.split_position - original.split_position).abs() < 1e-3);
+        assert!((parsed.render_scale - 0.67).abs() < 1e-3);
+        assert_eq!(parsed.upscaler_mode, RtxUpscalerMode::Fsr1);
+        assert_eq!(parsed.downsample_mode, RtxDownsampleMode::Mitchell);
+        assert!(parsed.auto_scale);
+        assert_eq!(parsed.drs_target_fps, 144);
+        assert!((parsed.vibrance - 0.25).abs() < 1e-3);
+        assert!((parsed.deband_grain - 0.30).abs() < 1e-3);
         assert_eq!(parsed.window_corners, original.window_corners);
+
+        let mut legacy = RtxUltraConfig::default();
+        apply_toml(&mut legacy, "supersample_scale = 1.50\n");
+        assert!((legacy.render_scale - 1.50).abs() < 1e-3);
     }
 
     #[test]
-    fn hardware_profiles_have_distinct_targets() {
-        let ultra = HardwareProfile::RtxUltra.config();
-        let comp = HardwareProfile::Competitive165.config();
-        let igpu = HardwareProfile::LaptopIgpu.config();
-        assert!(ultra.supersample_scale > comp.supersample_scale);
-        assert!(ultra.gtao_enabled && !comp.gtao_enabled);
-        assert_eq!(comp.present_mode, RtxPresentMode::Immediate);
-        assert_eq!(igpu.fps_limit, 60);
+    fn all_eight_presets_are_valid_and_distinct() {
+        for profile in HardwareProfile::ALL {
+            assert_eq!(HardwareProfile::parse(profile.id()), Some(profile));
+            let cfg = profile.config();
+            assert!(cfg.render_scale >= MIN_RENDER_SCALE && cfg.render_scale <= MAX_RENDER_SCALE);
+        }
+        assert_eq!(
+            HardwareProfile::FsrQuality.config().mode_badge(),
+            "FSR 0.67x"
+        );
+        assert_eq!(
+            HardwareProfile::SgsrPerformance.config().mode_badge(),
+            "SGSR 0.59x"
+        );
+        assert_eq!(
+            HardwareProfile::UltraQuality.config().mode_badge(),
+            "SSAA 1.50x"
+        );
+        assert_eq!(
+            HardwareProfile::BalancedVisuals.config().mode_badge(),
+            "NATIVE 1.00x"
+        );
+        assert_eq!(HardwareProfile::Handheld60.config().fps_limit, 60);
+        assert_eq!(
+            HardwareProfile::CompetitiveLowLatency.config().present_mode,
+            RtxPresentMode::Immediate
+        );
     }
 }

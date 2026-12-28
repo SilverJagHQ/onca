@@ -1,8 +1,8 @@
 use adw::prelude::*;
 
-const ONCA_VERSION: &str = "0.1.0";
+const ONCA_VERSION: &str = "0.2.0";
 const BASE_VERSION: &str = env!("CARGO_PKG_VERSION");
-const WEBSITE: &str = "https://quadrahq.org";
+const WEBSITE: &str = "https://silverjaghq.github.io/onca/";
 const DISCORD: &str = "https://discord.gg/W8jXfngc8z";
 
 pub fn show_about(parent: &impl IsA<gtk::Widget>) {

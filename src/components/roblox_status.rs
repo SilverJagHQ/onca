@@ -13,7 +13,7 @@ pub const PROPERTIES_THAT_DECIDE_STATUS: [&str; 10] = [
     "studio-version",
 ];
 
-const ONCA_VERSION: &str = "0.1.0";
+const ONCA_VERSION: &str = "0.2.0";
 const BASE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn status_text(state: &AppState, client: Client) -> String {

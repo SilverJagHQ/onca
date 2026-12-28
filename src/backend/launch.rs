@@ -2,8 +2,8 @@ use super::launch_request::StudioTarget;
 use super::runners::Runner;
 use super::web_window::{RunningWebWindow, WebWindow};
 use super::{
-    cpu_limit, fast_flags, gpus, live_log, mods, paths, prefix, release_channel, roblox,
-    roblox_settings, rtx_config, telemetry,
+    cpu_limit, fast_flags, game_profiles, gpus, live_log, mods, paths, prefix, release_channel,
+    roblox, roblox_settings, rtx_config, telemetry,
 };
 use crate::state::{
     AppState, Client, CommandKey, PresentationMode, Renderer, Session, SwapInterval, TitleBar,
@@ -34,6 +34,7 @@ const GIO_MODULES_VARIABLE: &str = "GIO_EXTRA_MODULES";
 const LD_PRELOAD_VARIABLE: &str = "LD_PRELOAD";
 const DYLD_INSERT_LIBRARIES_VARIABLE: &str = "DYLD_INSERT_LIBRARIES";
 const ONCA_TRACE_PASSES_VARIABLE: &str = "ONCA_TRACE_PASSES";
+const ONCA_PRESET_VARIABLE: &str = "ONCA_PRESET";
 const WEBKIT_DISABLE_DMABUF_VARIABLE: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
 const WEBKIT_FORCE_COMPOSITING_VARIABLE: &str = "WEBKIT_FORCE_COMPOSITING_MODE";
 
@@ -56,13 +57,18 @@ pub fn start_roblox(
     if let Some(prefix_directory) = prefix::directory_for(&state.prefix()) {
         release_channel::keep_player_on_production(&prefix_directory);
     }
+    let game_profile = launch_uri
+        .and_then(game_profiles::extract_place_id)
+        .and_then(game_profiles::get);
     if let Some(prefix_directory) = prefix::location_of(&state.prefix()) {
-        let rtx = rtx_config::load();
-        if let Err(error) = roblox_settings::sync_for_launch(
-            &prefix_directory,
-            rtx.fps_limit,
-            state.force_max_roblox_graphics(),
-        ) {
+        let rtx = game_profile.map_or_else(rtx_config::load, rtx_config::HardwareProfile::config);
+        let force_max = game_profile.map_or_else(
+            || state.force_max_roblox_graphics(),
+            rtx_config::HardwareProfile::prefers_max_roblox_graphics,
+        );
+        if let Err(error) =
+            roblox_settings::sync_for_launch(&prefix_directory, rtx.fps_limit, force_max)
+        {
             eprintln!("Couldn't sync Roblox GlobalBasicSettings_13.xml: {error:#}");
         }
         roblox_settings::refresh(state);
@@ -73,7 +79,7 @@ pub fn start_roblox(
     if let Some(launch_uri) = launch_uri {
         command.args([PROTOCOL_STRING_ARGUMENT, launch_uri]);
     }
-    command.envs(rosemary_environment(state, Client::Player));
+    command.envs(rosemary_environment(state, Client::Player, game_profile));
     let web_window = state
         .web_window()
         .then(|| WebWindow::for_prefix(prefix::directory_for(&state.prefix()).as_deref()))
@@ -92,7 +98,7 @@ pub fn start_studio(
     command
         .arg(roblox::app_path(Client::Studio))
         .args(studio_arguments(state, target))
-        .envs(rosemary_environment(state, Client::Studio));
+        .envs(rosemary_environment(state, Client::Studio, None));
 
     run(state, Client::Studio, runner, command, None)
 }
@@ -374,10 +380,15 @@ fn video_memory_value(megabytes: u32) -> Option<String> {
     (megabytes > 0).then(|| megabytes.to_string())
 }
 
-fn rosemary_environment(state: &AppState, client: Client) -> Vec<(String, String)> {
+fn rosemary_environment(
+    state: &AppState,
+    client: Client,
+    game_profile: Option<rtx_config::HardwareProfile>,
+) -> Vec<(String, String)> {
     rosemary_environment_for(
         state,
         client,
+        game_profile,
         gpus::has_nvidia(),
         std::env::var_os(WEBKIT_DISABLE_DMABUF_VARIABLE).is_some(),
     )
@@ -386,6 +397,7 @@ fn rosemary_environment(state: &AppState, client: Client) -> Vec<(String, String
 fn rosemary_environment_for(
     state: &AppState,
     client: Client,
+    game_profile: Option<rtx_config::HardwareProfile>,
     has_nvidia: bool,
     host_dmabuf_override: bool,
 ) -> Vec<(String, String)> {
@@ -463,6 +475,9 @@ fn rosemary_environment_for(
     }
     if state.onca_trace_passes() {
         environment.push((ONCA_TRACE_PASSES_VARIABLE, "1".to_owned()));
+    }
+    if let Some(profile) = game_profile {
+        environment.push((ONCA_PRESET_VARIABLE, profile.id().to_owned()));
     }
 
     let mut environment: Vec<(String, String)> = environment
@@ -600,7 +615,7 @@ mod tests {
     }
 
     fn sent_to_rosemary(state: &AppState, name: &str) -> Option<String> {
-        rosemary_environment(state, Client::Player)
+        rosemary_environment(state, Client::Player, None)
             .into_iter()
             .rev()
             .find(|(sent_name, _)| sent_name == name)
@@ -681,7 +696,7 @@ mod tests {
         }
         let state: AppState = gtk::glib::Object::new();
 
-        let nvidia_default = rosemary_environment_for(&state, Client::Player, true, false);
+        let nvidia_default = rosemary_environment_for(&state, Client::Player, None, true, false);
         assert_eq!(
             value_in(&nvidia_default, WEBKIT_DISABLE_DMABUF_VARIABLE),
             Some("1")
@@ -691,14 +706,26 @@ mod tests {
             None
         );
 
-        let host_override = rosemary_environment_for(&state, Client::Player, true, true);
+        let host_override = rosemary_environment_for(&state, Client::Player, None, true, true);
         assert_eq!(
             value_in(&host_override, WEBKIT_DISABLE_DMABUF_VARIABLE),
             None
         );
 
-        let non_nvidia = rosemary_environment_for(&state, Client::Player, false, false);
+        let non_nvidia = rosemary_environment_for(&state, Client::Player, None, false, false);
         assert_eq!(value_in(&non_nvidia, WEBKIT_DISABLE_DMABUF_VARIABLE), None);
+
+        let preset_env = rosemary_environment_for(
+            &state,
+            Client::Player,
+            Some(rtx_config::HardwareProfile::CompetitiveLowLatency),
+            false,
+            false,
+        );
+        assert_eq!(
+            value_in(&preset_env, ONCA_PRESET_VARIABLE),
+            Some("competitive_low_latency")
+        );
 
         let window_default = web_window_environment(&state, Client::Player, true, false);
         assert_eq!(

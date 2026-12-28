@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ONCA — Native macOS Roblox Client on Linux (Metal-to-Vulkan)</title>
-  <meta name="description" content="Onca runs the native macOS Roblox client directly on Linux via Mach-O execution and Metal-to-Vulkan translation through onca-engine — no Wine, no Waydroid, no VM overhead — with Lanczos-2 supersampling, RCAS, 3D-only VBAO, AgX tone mapping, and NVIDIA Reflex.">
+  <meta name="description" content="Onca runs the native macOS Roblox client directly on Linux via Mach-O execution and Metal-to-Vulkan translation through onca-engine — no Wine, no Waydroid, no VM overhead — with FSR 1, SGSR 1, Catmull-Rom, Lanczos-2/Mitchell SSAA, DRS, 3D-only VBAO, AgX tone mapping, and NVIDIA Reflex.">
   <link rel="icon" type="image/svg+xml" href="onca.svg">
   <style>
     :root {
@@ -135,7 +135,7 @@
     }
 
     .tagline {
-      max-width: 700px;
+      max-width: 720px;
       margin: 16px auto 0;
       font-size: 1.06rem;
       color: var(--muted);
@@ -198,7 +198,7 @@
       justify-content: center;
       gap: 10px;
       margin: 24px auto 0;
-      max-width: 880px;
+      max-width: 920px;
     }
 
     .pill {
@@ -232,6 +232,12 @@
       gap: 16px;
     }
 
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+    }
+
     .card {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -256,6 +262,19 @@
       margin: 0;
       font-size: 0.92rem;
       color: var(--muted);
+    }
+
+    .preset-tag {
+      display: inline-block;
+      margin-bottom: 8px;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.74rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(248, 250, 252, 0.06);
+      border: 1px solid var(--border);
+      color: var(--silver);
     }
 
     .code-panel {
@@ -306,6 +325,7 @@
       <nav class="links">
         <a href="#install">Install</a>
         <a href="#pipeline">Pipeline</a>
+        <a href="#presets">Presets</a>
         <a href="#build">Build</a>
         <a href="https://github.com/SilverJagHQ/onca/releases">Releases</a>
         <a href="https://github.com/SilverJagHQ/onca-engine">Engine</a>
@@ -320,14 +340,15 @@
         <h1 class="wordmark">ONCA</h1>
         <div class="arch-badge">NATIVE macOS CLIENT ON LINUX · NO WINE · NO WAYDROID · NO VM</div>
         <p class="tagline">
-          Run the <strong>native macOS Roblox client directly on Linux</strong> via Mach-O execution and Metal-to-Vulkan translation through <a href="https://github.com/SilverJagHQ/onca-engine">onca-engine</a> — zero Wine, Android container, or VM overhead — enhanced with real-time 3D VBAO, AgX tone mapping, Lanczos-2 supersampling, RCAS, and NVIDIA Reflex.
+          Run the <strong>native macOS Roblox client directly on Linux</strong> via Mach-O execution and Metal-to-Vulkan translation through <a href="https://github.com/SilverJagHQ/onca-engine">onca-engine</a> — zero Wine, Android container, or VM overhead — enhanced with FSR 1, SGSR 1, Catmull-Rom, Lanczos-2 &amp; Mitchell SSAA, Dynamic Resolution Scaling, 3D-only VBAO, AgX tone mapping, and NVIDIA Reflex.
         </p>
         <div class="pipeline-strip" aria-label="Vulkan graphics and latency features">
           <span class="pill">NVIDIA Reflex (VK_NV_low_latency2)</span>
-          <span class="pill">16× AF + Negative LOD Bias</span>
-          <span class="pill">Linear-Light Lanczos-2 Supersampling + RCAS</span>
+          <span class="pill">FSR 1 / SGSR 1 / Catmull-Rom + DRS</span>
+          <span class="pill">Lanczos-2 / Mitchell SSAA + RCAS</span>
+          <span class="pill">16× AF + Clamped LOD Bias</span>
           <span class="pill">3D-Only VBAO</span>
-          <span class="pill">Dual HDR/LDR AgX</span>
+          <span class="pill">Dual HDR/LDR AgX + Vibrance</span>
           <span class="pill">Live Insert Split-Screen Overlay</span>
         </div>
         <div class="actions">
@@ -341,28 +362,74 @@
         <h2 class="section-title">Architecture &amp; Features</h2>
         <div class="grid">
           <article class="card">
+            <h3>FSR 1, SGSR 1 &amp; Catmull-Rom Upscaling</h3>
+            <p>0.50×–0.99× spatial upscaling in linear light feeding straight into FP16 and RCAS with zero extra passes — 12-tap FSR 1 EASU, fast 5-fetch Qualcomm SGSR 1 for iGPUs/handhelds, or 16-tap anti-ringing Catmull-Rom.</p>
+          </article>
+          <article class="card">
+            <h3>SSAA, DRS &amp; Text-Safe Spatial AA</h3>
+            <p>1.01×–2.00× Lanczos-2 or Mitchell-Netravali supersampling, hysteresis-guarded Dynamic Resolution Scaling (60–360 FPS targets), text-preserving FXAA 3.11 at 1.00×, and clamped negative mipmap LOD bias.</p>
+          </article>
+          <article class="card">
             <h3>3D-Only VBAO &amp; HUD Protection</h3>
-            <p>Visibility-Bitmask GTAO with 16×8 LDS depth tiling, Jimenez multi-bounce AO, emissive protection, depth-active draw filtering, temporal hysteresis, and a zero-stall GPU flat-depth guard so 2D HUDs and loading bars never flicker.</p>
+            <p>Visibility-Bitmask GTAO with 16×8 LDS depth tiling, Jimenez multi-bounce AO, emissive protection, temporal hysteresis, and a zero-stall GPU depth guard (switching to zero-write stats-only probing when AO is off).</p>
           </article>
           <article class="card">
-            <h3>Calibrated Dual HDR/LDR AgX</h3>
-            <p>Linear-light AgX and AgX Punchy with ratio-preserving LDR expansion, a C¹ pre-inset highlight shoulder, and GPU temporal glare hue-anchoring for clean dark-to-bright transitions.</p>
+            <h3>Calibrated AgX, Vibrance &amp; Grain</h3>
+            <p>Dual HDR/LDR AgX and AgX Punchy with ratio-preserving LDR expansion, C¹ highlight shoulder, temporal glare hue-anchoring, skin-tone &amp; highlight-safe 3D Vibrance, and optional Film Grain &amp; Deband.</p>
           </article>
           <article class="card">
-            <h3>Lanczos-2 + RCAS + 16× AF</h3>
-            <p>1.00×–2.00× internal supersampling downsampled in linear light with separable anti-ringing Lanczos-2 into FP16, luma-preserving RCAS with UI edge protection, optional FXAA 3.11, and automatic negative mipmap LOD scaling.</p>
+            <h3>Low-Latency Sync &amp; 3-Tab Insert HUD</h3>
+            <p>Full <code>VK_NV_low_latency2</code> markers &amp; sleep pacing with fallback frame pacing on AMD/Intel GPUs, 8 one-click presets, live mode badges, frametime graph, and interactive Before/After split-screen.</p>
           </article>
           <article class="card">
-            <h3>Low-Latency Sync &amp; Reflex</h3>
-            <p>Full <code>VK_NV_low_latency2</code> markers and sleep pacing with graceful fallback pacing on AMD and Intel GPUs, runtime present-mode overrides, and crisp edge-to-edge 90° window presentation.</p>
+            <h3>Per-Game Profiles &amp; Linux UX</h3>
+            <p>Per-<code>PlaceId</code> preset overrides (<code>~/.config/onca/profiles.toml</code>) right on Recent Servers cards, Rejoin Last Server, <code>GlobalBasicSettings_13.xml</code> sync, procedural DSP chime, and flicker-free NVIDIA WebKitGTK.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="presets">
+        <h2 class="section-title">8 One-Click Presets</h2>
+        <div class="preset-grid">
+          <article class="card">
+            <span class="preset-tag">SSAA 2.00×</span>
+            <h3>Cinema SSAA</h3>
+            <p>2.00× Lanczos-2, 16× AF, VBAO, AgX Punchy, light RCAS.</p>
           </article>
           <article class="card">
-            <h3>Live In-Game Insert Overlay</h3>
-            <p>Frosted-glass Vulkan compute HUD with real-time frametime/FPS graph, instant sliders, interactive Before/After split-screen divider, and live sync to <code>~/.config/onca/rtx_ultra.toml</code>.</p>
+            <span class="preset-tag">SSAA 1.50×</span>
+            <h3>Ultra Quality</h3>
+            <p>1.50× Lanczos-2, 16× AF, VBAO, AgX Punchy, balanced RCAS.</p>
           </article>
           <article class="card">
-            <h3>Linux-First Launcher UX</h3>
-            <p>First-run setup wizard with procedural 48 kHz stereo DSP startup chime, Recent Games / Rejoin Last Server, automatic <code>GlobalBasicSettings_13.xml</code> sync, and flicker-free NVIDIA WebKitGTK rendering.</p>
+            <span class="preset-tag">NATIVE 1.00×</span>
+            <h3>Balanced Visuals</h3>
+            <p>1.00× native, text-safe FXAA, 16× AF, VBAO, AgX, RCAS.</p>
+          </article>
+          <article class="card">
+            <span class="preset-tag">NATIVE 1.00×</span>
+            <h3>Competitive Low-Latency</h3>
+            <p>1.00× native, VBAO &amp; AgX off, 16× AF, Immediate, Reflex Boost.</p>
+          </article>
+          <article class="card">
+            <span class="preset-tag">FSR 0.67×</span>
+            <h3>FSR Quality</h3>
+            <p>0.67× FSR 1 (EASU) + RCAS, 8× AF, VBAO off, AgX.</p>
+          </article>
+          <article class="card">
+            <span class="preset-tag">SGSR 0.59×</span>
+            <h3>SGSR Performance</h3>
+            <p>0.59× SGSR 1 + RCAS, 4× AF, tuned for iGPUs and handhelds.</p>
+          </article>
+          <article class="card">
+            <span class="preset-tag">SGSR 0.67× · 60 FPS</span>
+            <h3>Handheld 60Hz</h3>
+            <p>0.67× SGSR 1 + RCAS, 60 FPS cap, FIFO, quiet thermals.</p>
+          </article>
+          <article class="card">
+            <span class="preset-tag">SGSR 0.50×</span>
+            <h3>Ultra Performance</h3>
+            <p>0.50× SGSR 1 + strong RCAS, 4× AF, maximum frame rate.</p>
           </article>
         </div>
       </section>
