@@ -14,6 +14,15 @@
 </p>
 
 <p align="center">
+  <code>NVIDIA Reflex (VK_NV_low_latency2)</code> ·
+  <code>16× AF + Negative LOD Bias</code> ·
+  <code>Linear-Light Lanczos-2 Supersampling + RCAS</code> ·
+  <code>3D-Only VBAO</code> ·
+  <code>Dual HDR/LDR AgX</code> ·
+  <code>Live Insert Split-Screen Overlay</code>
+</p>
+
+<p align="center">
   <a href="https://github.com/SilverJagHQ/onca/releases">
     <img src="https://img.shields.io/github/v/release/SilverJagHQ/onca?style=flat-square&color=cbd5e1&labelColor=13161d" alt="Latest Release">
   </a>
