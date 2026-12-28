@@ -2,6 +2,33 @@ use super::background::run_quietly;
 use crate::state::{AUTOMATIC_GPU, AppState};
 use anyhow::Context;
 use ash::vk;
+use std::fs;
+use std::path::Path;
+use std::sync::OnceLock;
+
+const NVIDIA_PCI_VENDOR: &str = "0x10de";
+const PCI_DISPLAY_CLASS_PREFIX: &str = "0x03";
+
+pub fn has_nvidia() -> bool {
+    static DETECTED: OnceLock<bool> = OnceLock::new();
+    *DETECTED.get_or_init(detect_nvidia)
+}
+
+fn detect_nvidia() -> bool {
+    if Path::new("/dev/nvidiactl").exists() || Path::new("/proc/driver/nvidia/version").exists() {
+        return true;
+    }
+    let Ok(entries) = fs::read_dir("/sys/bus/pci/devices") else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let path = entry.path();
+        let vendor = fs::read_to_string(path.join("vendor")).unwrap_or_default();
+        let class = fs::read_to_string(path.join("class")).unwrap_or_default();
+        vendor.trim().eq_ignore_ascii_case(NVIDIA_PCI_VENDOR)
+            && class.trim().starts_with(PCI_DISPLAY_CLASS_PREFIX)
+    })
+}
 
 pub fn refresh(state: &AppState) {
     let state = state.clone();

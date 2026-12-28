@@ -4,7 +4,7 @@ use gtk::glib;
 
 pub fn status_label(state: &AppState, client: Client) -> gtk::Label {
     let label = gtk::Label::builder()
-        .css_classes(["dimmed"])
+        .css_classes(["dimmed", "onca-tabular-mono"])
         .wrap(true)
         .justify(gtk::Justification::Center)
         .build();

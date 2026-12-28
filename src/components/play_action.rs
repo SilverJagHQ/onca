@@ -57,7 +57,8 @@ impl PlayAction {
         match self {
             Self::Install(Client::Player) => "Install Roblox",
             Self::Install(Client::Studio) => "Install Roblox Studio",
-            Self::Play(_) => "Play",
+            Self::Play(Client::Player) => "Launch Onca",
+            Self::Play(Client::Studio) => "Open Studio",
             Self::Opening => "Opening…",
             Self::Stop(_) => "Stop",
             Self::Stopping => "Stopping…",

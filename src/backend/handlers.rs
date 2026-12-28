@@ -20,9 +20,9 @@ impl Handler {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::RobloxLinks => "Open Roblox links with Quadra",
-            Self::StudioLinks => "Open Roblox Studio links with Quadra",
-            Self::StudioPlaces => "Open place files with Quadra",
+            Self::RobloxLinks => "Open Roblox links with Onca",
+            Self::StudioLinks => "Open Roblox Studio links with Onca",
+            Self::StudioPlaces => "Open place files with Onca",
         }
     }
 
@@ -43,7 +43,7 @@ impl Handler {
             Self::RobloxLinks => DesktopEntry {
                 file_name: "org.quadrahq.Quadra.RobloxLinks.desktop",
                 name: "Roblox",
-                description: "Opens Roblox links with Quadra",
+                description: "Opens Roblox links with Onca",
                 command_line_option: Some("--roblox"),
                 opens: Opens::Link,
                 mime_types: &["x-scheme-handler/roblox", "x-scheme-handler/roblox-player"],
@@ -53,7 +53,7 @@ impl Handler {
             Self::StudioLinks => DesktopEntry {
                 file_name: "org.quadrahq.Quadra.StudioLinks.desktop",
                 name: "Roblox Studio",
-                description: "Opens Roblox Studio links with Quadra",
+                description: "Opens Roblox Studio links with Onca",
                 command_line_option: Some("--studio"),
                 opens: Opens::Link,
                 mime_types: &[
@@ -66,7 +66,7 @@ impl Handler {
             Self::StudioPlaces => DesktopEntry {
                 file_name: "org.quadrahq.Quadra.StudioPlaces.desktop",
                 name: "Roblox Studio",
-                description: "Opens Roblox places in Roblox Studio with Quadra",
+                description: "Opens Roblox places in Roblox Studio with Onca",
                 command_line_option: Some("--studio"),
                 opens: Opens::File,
                 mime_types: &["application/x-roblox-rbxl", "application/x-roblox-rbxlx"],

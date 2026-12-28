@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ONCA — High-Precision Vulkan Roblox Runtime for Linux</title>
+  <meta name="description" content="Onca is a GTK4/Libadwaita Linux Roblox launcher paired with onca-engine, featuring Lanczos-2 supersampling, RCAS, 3D-only VBAO, AgX tone mapping, NVIDIA Reflex, and a live Vulkan tuning overlay.">
+  <link rel="icon" type="image/svg+xml" href="onca.svg">
+  <style>
+    :root {
+      --bg: #0b0d11;
+      --bg-elev: #13161d;
+      --bg-card: rgba(19, 22, 29, 0.86);
+      --border: rgba(203, 213, 225, 0.14);
+      --border-strong: rgba(248, 250, 252, 0.28);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --silver: #cbd5e1;
+      --platinum: #f1f5f9;
+      --slate: #334155;
+      --accent: #e2e8f0;
+      --display: "Michroma", "Eurostile", "Orbitron", "Syncopate", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(900px 520px at 50% -8%, rgba(148, 163, 184, 0.14), transparent 65%),
+        radial-gradient(640px 420px at 85% 18%, rgba(71, 85, 105, 0.10), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--platinum); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .wrap {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    header.nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--display);
+      font-weight: 800;
+      letter-spacing: 0.30em;
+      font-size: 0.95rem;
+      color: var(--platinum);
+    }
+
+    .brand img {
+      width: 30px;
+      height: 30px;
+      display: block;
+    }
+
+    nav.links {
+      display: flex;
+      gap: 22px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    nav.links a { color: var(--silver); }
+    nav.links a:hover { color: var(--text); text-decoration: none; }
+
+    .hero {
+      text-align: center;
+      padding: 72px 0 56px;
+    }
+
+    .emblem-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 22px;
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .emblem-wrap:hover {
+      transform: translateY(-4px) scale(1.03);
+    }
+
+    .emblem {
+      width: 156px;
+      height: 156px;
+      filter: drop-shadow(0 18px 34px rgba(2, 6, 23, 0.8));
+    }
+
+    h1.wordmark {
+      margin: 0;
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: clamp(2.4rem, 5vw, 3.6rem);
+      letter-spacing: 0.34em;
+      padding-left: 0.34em;
+      background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 48%, #64748b 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .tagline {
+      max-width: 660px;
+      margin: 18px auto 0;
+      font-size: 1.08rem;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 30px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.94rem;
+      border: 1px solid var(--border);
+      transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+    }
+
+    .btn:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 100%);
+      color: #0b0d11;
+      border-color: rgba(255, 255, 255, 0.45);
+      box-shadow: 0 10px 28px rgba(148, 163, 184, 0.16);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+    }
+
+    .btn-secondary {
+      background: var(--bg-elev);
+      color: var(--platinum);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--border-strong);
+      background: #181c26;
+    }
+
+    .pipeline-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin: 38px auto 0;
+      max-width: 820px;
+    }
+
+    .pill {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(19, 22, 29, 0.9);
+      border: 1px solid var(--border);
+      color: var(--silver);
+    }
+
+    section {
+      padding: 44px 0;
+    }
+
+    .section-title {
+      font-family: var(--display);
+      font-size: 0.95rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--silver);
+      margin: 0 0 22px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 22px 20px;
+      transition: border-color 180ms ease, transform 180ms ease;
+    }
+
+    .card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.02rem;
+      color: var(--platinum);
+      letter-spacing: 0.01em;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .code-panel {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      overflow-x: auto;
+    }
+
+    pre {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      line-height: 1.65;
+      color: var(--silver);
+    }
+
+    .kw { color: #f8fafc; }
+    .cm { color: #64748b; }
+
+    footer {
+      margin-top: 28px;
+      padding: 28px 0 44px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 640px) {
+      header.nav { flex-direction: column; gap: 14px; }
+      .hero { padding: 48px 0 36px; }
+      .emblem { width: 124px; height: 124px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <div class="brand">
+        <img src="onca.svg" alt="Onca">
+        <span>ONCA</span>
+      </div>
+      <nav class="links">
+        <a href="#pipeline">Pipeline</a>
+        <a href="#build">Build</a>
+        <a href="https://github.com/silverjagHQ/onca">Launcher Repo</a>
+        <a href="https://github.com/silverjagHQ/onca-engine">Engine Repo</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="emblem-wrap">
+          <img class="emblem" src="onca.svg" alt="Onca emblem">
+        </div>
+        <h1 class="wordmark">ONCA</h1>
+        <p class="tagline">
+          High-precision Vulkan Roblox launcher and compute post-processing pipeline for Linux — combining a brushed-silver GTK4/Libadwaita interface with real-time 3D VBAO, AgX tone mapping, Lanczos-2 supersampling, RCAS, and NVIDIA Reflex.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/silverjagHQ/onca">View on GitHub</a>
+          <a class="btn btn-secondary" href="https://github.com/silverjagHQ/onca-engine">Explore onca-engine</a>
+        </div>
+        <div class="pipeline-strip" aria-label="Vulkan pipeline stages">
+          <span class="pill">16x AF &amp; NEGATIVE LOD</span>
+          <span class="pill">3D-ONLY VBAO</span>
+          <span class="pill">AgX / AgX PUNCHY</span>
+          <span class="pill">1.00x–2.00x LANCZOS-2</span>
+          <span class="pill">RCAS + IGN DITHER</span>
+          <span class="pill">VK_NV_low_latency2</span>
+          <span class="pill">INSERT OVERLAY</span>
+        </div>
+      </section>
+
+      <section id="pipeline">
+        <h2 class="section-title">Architecture &amp; Features</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>3D-Only VBAO &amp; HUD Protection</h3>
+            <p>Visibility-Bitmask GTAO with 16×8 LDS depth tiling, Jimenez multi-bounce AO, emissive protection, depth-active draw filtering, temporal hysteresis, and a zero-stall GPU flat-depth guard so 2D HUDs and loading bars never flicker.</p>
+          </article>
+          <article class="card">
+            <h3>Calibrated Dual HDR/LDR AgX</h3>
+            <p>Linear-light AgX and AgX Punchy with ratio-preserving LDR expansion, a C¹ pre-inset highlight shoulder, and GPU temporal glare hue-anchoring for clean dark-to-bright transitions.</p>
+          </article>
+          <article class="card">
+            <h3>Lanczos-2 + RCAS + 16× AF</h3>
+            <p>1.00×–2.00× internal supersampling downsampled in linear light with separable anti-ringing Lanczos-2 into FP16, luma-preserving RCAS with UI edge protection, optional FXAA 3.11, and automatic negative mipmap LOD scaling.</p>
+          </article>
+          <article class="card">
+            <h3>Low-Latency Sync &amp; Reflex</h3>
+            <p>Full <code>VK_NV_low_latency2</code> markers and sleep pacing with graceful fallback pacing on AMD and Intel GPUs, runtime present-mode overrides, and crisp edge-to-edge 90° window presentation.</p>
+          </article>
+          <article class="card">
+            <h3>Live In-Game Insert Overlay</h3>
+            <p>Frosted-glass Vulkan compute HUD with real-time frametime/FPS graph, instant sliders, interactive Before/After split-screen divider, and live sync to <code>~/.config/onca/rtx_ultra.toml</code>.</p>
+          </article>
+          <article class="card">
+            <h3>Linux-First Launcher UX</h3>
+            <p>First-run setup wizard with procedural 48 kHz stereo DSP startup chime, Recent Games / Rejoin Last Server, automatic <code>GlobalBasicSettings_13.xml</code> sync, and flicker-free NVIDIA WebKitGTK rendering.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="build">
+        <h2 class="section-title">Build from Source</h2>
+        <div class="code-panel">
+<pre><span class="cm"># 1. Build onca-engine (Vulkan runtime, GPL-3.0)</span>
+<span class="kw">git clone</span> -b rtx-ultra https://github.com/silverjagHQ/onca-engine.git ~/Projects/rosemary-fork
+<span class="kw">cd</span> ~/Projects/rosemary-fork &amp;&amp; cargo build --release --locked --package rosemary --bin rosemary
+
+<span class="cm"># 2. Build &amp; launch Onca (GTK4 launcher, MIT)</span>
+<span class="kw">git clone</span> -b rtx-ultra https://github.com/silverjagHQ/onca.git ~/Projects/Quadra
+<span class="kw">cd</span> ~/Projects/Quadra &amp;&amp; cargo build --release --workspace --locked
+./target/release/quadra</pre>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div>
+        <strong>Onca</strong> (MIT) · forked from <a href="https://github.com/QuadraHQ/Quadra">QuadraHQ/Quadra</a>
+      </div>
+      <div>
+        <strong>onca-engine</strong> (GPL-3.0) · forked from <a href="https://github.com/QuadraHQ/rosemary-fork">QuadraHQ/rosemary-fork</a> &amp; <a href="https://github.com/microlift/rosemary">microlift/rosemary</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

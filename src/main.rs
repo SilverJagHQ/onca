@@ -84,6 +84,8 @@ fn follow_theme(state: &AppState) {
     utils::register_bundled_fonts();
 
     let display = gtk::gdk::Display::default().unwrap();
+    register_icon_theme_paths(&display);
+    gtk::Window::set_default_icon_name(APP_ID);
     gtk::Settings::for_display(&display).set_gtk_icon_theme_name(Some("Adwaita"));
 
     let theme = gtk::CssProvider::new();
@@ -104,6 +106,14 @@ fn follow_theme(state: &AppState) {
         &display,
         &header,
         gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+
+    let onca = gtk::CssProvider::new();
+    onca.load_from_string(include_str!("styles/onca.css"));
+    gtk::style_context_add_provider_for_display(
+        &display,
+        &onca,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
     );
 
     let user = gtk::CssProvider::new();
@@ -165,6 +175,31 @@ fn apply_font(provider: &gtk::CssProvider, family: &str) {
     provider.load_from_string(&format!(
         "window, popover, tooltip {{ font-family: \"{family}\", sans-serif; }}"
     ));
+}
+
+fn register_icon_theme_paths(display: &gtk::gdk::Display) {
+    let icon_theme = gtk::IconTheme::for_display(display);
+    let mut candidates = vec![glib::user_data_dir().join("icons")];
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1).take(4) {
+            let icons = ancestor.join("data").join("icons");
+            if icons.is_dir() {
+                candidates.push(icons);
+                break;
+            }
+        }
+    }
+    let manifest_icons = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("data")
+        .join("icons");
+    if manifest_icons.is_dir() {
+        candidates.push(manifest_icons);
+    }
+    for dir in candidates {
+        if dir.is_dir() {
+            icon_theme.add_search_path(dir);
+        }
+    }
 }
 
 fn apply_text_size(display: &gtk::gdk::Display, original_dpi: i32, percent: u32) {

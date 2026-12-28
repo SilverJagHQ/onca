@@ -1,10 +1,10 @@
 use super::{paths, updater};
 use crate::state::Interface;
-use crate::utils::{APP_ICON_PNG, is_running_in_flatpak};
+use crate::utils::{APP_ICON_PNG, APP_ICON_SVG, is_running_in_flatpak};
 use anyhow::Context;
 use std::ffi::OsString;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const TERMINAL_COMMAND: &str = "tui";
 
@@ -87,27 +87,24 @@ impl DesktopEntry {
             return Ok(());
         }
         let launcher = Launcher::current()?;
-        let wanted = self.contents(&paths::desktop_entry_icon_file(), &launcher);
-        let is_up_to_date = fs::read_to_string(self.path()).is_ok_and(|written| written == wanted);
-        if is_up_to_date {
+        let wanted = self.contents(crate::APP_ID, &launcher);
+        let entry_is_up_to_date =
+            fs::read_to_string(self.path()).is_ok_and(|written| written == wanted);
+        let icons_are_up_to_date = installed_icons_are_current();
+        if entry_is_up_to_date && icons_are_up_to_date {
             return Ok(());
         }
         self.write(&launcher)
     }
 
     fn write(&self, launcher: &Launcher) -> anyhow::Result<()> {
-        let icon = paths::desktop_entry_icon_file();
-        if let Some(directory) = icon.parent() {
-            fs::create_dir_all(directory)?;
-        }
-        fs::write(&icon, APP_ICON_PNG)
-            .with_context(|| format!("Couldn't save the icon to {}", icon.display()))?;
+        install_icons()?;
 
         let path = self.path();
         if let Some(directory) = path.parent() {
             fs::create_dir_all(directory)?;
         }
-        fs::write(&path, self.contents(&icon, launcher))
+        fs::write(&path, self.contents(crate::APP_ID, launcher))
             .with_context(|| format!("Couldn't add {}", path.display()))
     }
 
@@ -121,7 +118,7 @@ impl DesktopEntry {
         }
     }
 
-    fn contents(&self, icon: &Path, launcher: &Launcher) -> String {
+    fn contents(&self, icon: &str, launcher: &Launcher) -> String {
         let mut contents = format!(
             "[Desktop Entry]\n\
              Type=Application\n\
@@ -131,12 +128,14 @@ impl DesktopEntry {
              Icon={}\n\
              Terminal={}\n\
              Categories=Game;\n\
-             StartupNotify=true\n",
+             StartupNotify=true\n\
+             StartupWMClass={}\n",
             self.name,
             self.description,
             self.exec(launcher),
-            icon.display(),
-            self.terminal
+            icon,
+            self.terminal,
+            crate::APP_ID
         );
         if !self.mime_types.is_empty() {
             contents.push_str(&format!("MimeType={};\n", self.mime_types.join(";")));
@@ -191,26 +190,21 @@ impl Shortcut {
         let (file_name, name, description, command_line_option) = match self {
             Self::Quadra if in_terminal => (
                 "org.quadrahq.Quadra.desktop",
-                "Quadra",
-                "Open Quadra's TUI",
+                "Onca",
+                "Open Onca's TUI",
                 Some(TERMINAL_COMMAND),
             ),
-            Self::Quadra => (
-                "org.quadrahq.Quadra.desktop",
-                "Quadra",
-                "Opens Quadra",
-                None,
-            ),
+            Self::Quadra => ("org.quadrahq.Quadra.desktop", "Onca", "Opens Onca", None),
             Self::Roblox => (
                 "org.quadrahq.Quadra.Roblox.desktop",
                 "Roblox",
-                "Starts Roblox without opening Quadra",
+                "Starts Roblox without opening Onca",
                 Some("--roblox"),
             ),
             Self::Studio => (
                 "org.quadrahq.Quadra.Studio.desktop",
                 "Roblox Studio",
-                "Starts Roblox Studio without opening Quadra",
+                "Starts Roblox Studio without opening Onca",
                 Some("--studio"),
             ),
         };
@@ -226,6 +220,53 @@ impl Shortcut {
             terminal: in_terminal,
         }
     }
+}
+
+fn installed_icons_are_current() -> bool {
+    let legacy_png = paths::desktop_entry_icon_file();
+    let hicolor = paths::user_hicolor_icons_directory();
+    let scalable_svg = hicolor
+        .join("scalable")
+        .join("apps")
+        .join("org.quadrahq.Quadra.svg");
+    let png_256 = hicolor
+        .join("256x256")
+        .join("apps")
+        .join("org.quadrahq.Quadra.png");
+
+    fs::read(&legacy_png).is_ok_and(|bytes| bytes == APP_ICON_PNG)
+        && fs::read(&scalable_svg).is_ok_and(|bytes| bytes == APP_ICON_SVG)
+        && fs::read(&png_256).is_ok_and(|bytes| bytes == APP_ICON_PNG)
+}
+
+fn install_icons() -> anyhow::Result<()> {
+    let legacy_png = paths::desktop_entry_icon_file();
+    if let Some(directory) = legacy_png.parent() {
+        fs::create_dir_all(directory)?;
+    }
+    fs::write(&legacy_png, APP_ICON_PNG)
+        .with_context(|| format!("Couldn't save the icon to {}", legacy_png.display()))?;
+
+    let hicolor = paths::user_hicolor_icons_directory();
+    let scalable_svg = hicolor
+        .join("scalable")
+        .join("apps")
+        .join("org.quadrahq.Quadra.svg");
+    if let Some(directory) = scalable_svg.parent() {
+        fs::create_dir_all(directory)?;
+    }
+    fs::write(&scalable_svg, APP_ICON_SVG)
+        .with_context(|| format!("Couldn't save the icon to {}", scalable_svg.display()))?;
+
+    let png_256 = hicolor
+        .join("256x256")
+        .join("apps")
+        .join("org.quadrahq.Quadra.png");
+    if let Some(directory) = png_256.parent() {
+        fs::create_dir_all(directory)?;
+    }
+    fs::write(&png_256, APP_ICON_PNG)
+        .with_context(|| format!("Couldn't save the icon to {}", png_256.display()))
 }
 
 fn quoted_for_exec(argument: &str) -> String {
@@ -316,15 +357,17 @@ mod tests {
     fn quadra_contents(interface: Interface) -> String {
         Shortcut::Quadra
             .entry_for(interface)
-            .contents(Path::new("/icon.png"), &executable_launcher())
+            .contents(crate::APP_ID, &executable_launcher())
     }
 
     #[test]
     fn the_graphical_shortcut_runs_quadra_without_a_terminal() {
         let contents = quadra_contents(Interface::Graphical);
         assert!(contents.contains("\nExec=/opt/quadra/quadra\n"));
+        assert!(contents.contains("\nIcon=org.quadrahq.Quadra\n"));
+        assert!(contents.contains("\nStartupWMClass=org.quadrahq.Quadra\n"));
         assert!(contents.contains("\nTerminal=false\n"));
-        assert!(contents.contains("\nComment=Opens Quadra\n"));
+        assert!(contents.contains("\nComment=Opens Onca\n"));
     }
 
     #[test]
@@ -332,7 +375,7 @@ mod tests {
         let contents = quadra_contents(Interface::Terminal);
         assert!(contents.contains("\nExec=/opt/quadra/quadra tui\n"));
         assert!(contents.contains("\nTerminal=true\n"));
-        assert!(contents.contains("\nComment=Open Quadra's TUI\n"));
+        assert!(contents.contains("\nComment=Open Onca's TUI\n"));
     }
 
     #[test]
@@ -340,7 +383,7 @@ mod tests {
         for shortcut in [Shortcut::Roblox, Shortcut::Studio] {
             let contents = shortcut
                 .entry_for(Interface::Terminal)
-                .contents(Path::new("/icon.png"), &executable_launcher());
+                .contents(crate::APP_ID, &executable_launcher());
             assert!(contents.contains("\nTerminal=false\n"));
             assert!(!contents.contains(" tui"));
         }
@@ -368,7 +411,7 @@ mod tests {
         for interface in [Interface::Terminal, Interface::Graphical] {
             let contents = Shortcut::Quadra
                 .entry_for(interface)
-                .contents(Path::new("/icon.png"), &launcher);
+                .contents(crate::APP_ID, &launcher);
             std::fs::write(&file, &contents).unwrap();
             let written = std::fs::read_to_string(&file).unwrap();
             assert_eq!(

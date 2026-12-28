@@ -2,7 +2,8 @@ use super::launch_request::StudioTarget;
 use super::runners::Runner;
 use super::web_window::{RunningWebWindow, WebWindow};
 use super::{
-    cpu_limit, fast_flags, gpus, live_log, mods, paths, prefix, release_channel, roblox, telemetry,
+    cpu_limit, fast_flags, gpus, live_log, mods, paths, prefix, release_channel, roblox,
+    roblox_settings, rtx_config, telemetry,
 };
 use crate::state::{
     AppState, Client, CommandKey, PresentationMode, Renderer, Session, SwapInterval, TitleBar,
@@ -30,6 +31,11 @@ const FORCE_STOP_DELAY: Duration = Duration::from_secs(10);
 const PROTOCOL_STRING_ARGUMENT: &str = "-protocolString";
 const VULKAN_DRIVERS_VARIABLE: &str = "VK_DRIVER_FILES";
 const GIO_MODULES_VARIABLE: &str = "GIO_EXTRA_MODULES";
+const LD_PRELOAD_VARIABLE: &str = "LD_PRELOAD";
+const DYLD_INSERT_LIBRARIES_VARIABLE: &str = "DYLD_INSERT_LIBRARIES";
+const ONCA_TRACE_PASSES_VARIABLE: &str = "ONCA_TRACE_PASSES";
+const WEBKIT_DISABLE_DMABUF_VARIABLE: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+const WEBKIT_FORCE_COMPOSITING_VARIABLE: &str = "WEBKIT_FORCE_COMPOSITING_MODE";
 
 struct RunningRoblox {
     process_group: i32,
@@ -49,6 +55,17 @@ pub fn start_roblox(
     fast_flags::write_client_settings(&state.fast_flags())?;
     if let Some(prefix_directory) = prefix::directory_for(&state.prefix()) {
         release_channel::keep_player_on_production(&prefix_directory);
+    }
+    if let Some(prefix_directory) = prefix::location_of(&state.prefix()) {
+        let rtx = rtx_config::load();
+        if let Err(error) = roblox_settings::sync_for_launch(
+            &prefix_directory,
+            rtx.fps_limit,
+            state.force_max_roblox_graphics(),
+        ) {
+            eprintln!("Couldn't sync Roblox GlobalBasicSettings_13.xml: {error:#}");
+        }
+        roblox_settings::refresh(state);
     }
 
     let mut command = rosemary_command(state, Client::Player, &runner.executable)?;
@@ -91,8 +108,8 @@ fn run(
     let log_path = paths::log_file(client);
     let mut log = File::create(&log_path)?;
     let log_reader = File::open(&log_path)?;
-    let web_window =
-        web_window.and_then(|web_window| start_web_window(web_window, &mut command, &mut log));
+    let web_window = web_window
+        .and_then(|web_window| start_web_window(web_window, state, client, &mut command, &mut log));
 
     command
         .stdin(Stdio::null())
@@ -147,10 +164,19 @@ fn run(
 
 fn start_web_window(
     web_window: WebWindow,
+    state: &AppState,
+    client: Client,
     roblox: &mut Command,
     log: &mut File,
 ) -> Option<RunningWebWindow> {
     let mut command = web_window.command();
+    scrub_injection_environment(&mut command);
+    command.envs(web_window_environment(
+        state,
+        client,
+        gpus::has_nvidia(),
+        std::env::var_os(WEBKIT_DISABLE_DMABUF_VARIABLE).is_some(),
+    ));
     let started = log.try_clone().and_then(|output| {
         command
             .stdin(Stdio::null())
@@ -212,6 +238,7 @@ fn second_launch(
     link: &str,
 ) -> Command {
     let mut command = Command::new(rosemary);
+    scrub_injection_environment(&mut command);
     command
         .arg(app)
         .arg(link)
@@ -295,8 +322,15 @@ pub fn launch_wrapper_problem(wrapper: &str) -> Option<String> {
 
 fn rosemary_command(state: &AppState, client: Client, rosemary: &Path) -> anyhow::Result<Command> {
     let mut command = wrapped_command(&launch_wrapper_for(state, client), rosemary)?;
+    scrub_injection_environment(&mut command);
     command.env_remove(GIO_MODULES_VARIABLE);
     Ok(command)
+}
+
+fn scrub_injection_environment(command: &mut Command) {
+    command
+        .env_remove(LD_PRELOAD_VARIABLE)
+        .env_remove(DYLD_INSERT_LIBRARIES_VARIABLE);
 }
 
 fn launch_wrapper_for(state: &AppState, client: Client) -> String {
@@ -341,6 +375,20 @@ fn video_memory_value(megabytes: u32) -> Option<String> {
 }
 
 fn rosemary_environment(state: &AppState, client: Client) -> Vec<(String, String)> {
+    rosemary_environment_for(
+        state,
+        client,
+        gpus::has_nvidia(),
+        std::env::var_os(WEBKIT_DISABLE_DMABUF_VARIABLE).is_some(),
+    )
+}
+
+fn rosemary_environment_for(
+    state: &AppState,
+    client: Client,
+    has_nvidia: bool,
+    host_dmabuf_override: bool,
+) -> Vec<(String, String)> {
     let mut environment: Vec<(&str, String)> = Vec::new();
 
     if let Some(prefix_directory) = prefix::directory_for(&state.prefix()) {
@@ -407,8 +455,14 @@ fn rosemary_environment(state: &AppState, client: Client) -> Vec<(String, String
         "ROSEMARY_PLAIN_CTRL_CLICK",
         switch_value(state.plain_ctrl_click()).to_owned(),
     ));
+    if has_nvidia && !host_dmabuf_override {
+        environment.push((WEBKIT_DISABLE_DMABUF_VARIABLE, "1".to_owned()));
+    }
     if state.web_compositing() {
-        environment.push(("WEBKIT_FORCE_COMPOSITING_MODE", "1".to_owned()));
+        environment.push((WEBKIT_FORCE_COMPOSITING_VARIABLE, "1".to_owned()));
+    }
+    if state.onca_trace_passes() {
+        environment.push((ONCA_TRACE_PASSES_VARIABLE, "1".to_owned()));
     }
 
     let mut environment: Vec<(String, String)> = environment
@@ -426,6 +480,37 @@ fn rosemary_environment(state: &AppState, client: Client) -> Vec<(String, String
             .map(|variable| (variable.name.clone(), variable.value.clone())),
     );
 
+    environment
+}
+
+fn web_window_environment(
+    state: &AppState,
+    client: Client,
+    has_nvidia: bool,
+    host_dmabuf_override: bool,
+) -> Vec<(String, String)> {
+    let mut environment = Vec::new();
+    if has_nvidia && !host_dmabuf_override {
+        environment.push((WEBKIT_DISABLE_DMABUF_VARIABLE.to_owned(), "1".to_owned()));
+    }
+    if state.web_compositing() {
+        environment.push((WEBKIT_FORCE_COMPOSITING_VARIABLE.to_owned(), "1".to_owned()));
+    }
+    let user_variables = match client {
+        Client::Player => state.environment_variables(),
+        Client::Studio => state.studio_environment_variables(),
+    };
+    environment.extend(
+        user_variables
+            .enabled()
+            .filter(|variable| {
+                matches!(
+                    variable.name.as_str(),
+                    WEBKIT_DISABLE_DMABUF_VARIABLE | WEBKIT_FORCE_COMPOSITING_VARIABLE
+                )
+            })
+            .map(|variable| (variable.name.clone(), variable.value.clone())),
+    );
     environment
 }
 
@@ -583,5 +668,65 @@ mod tests {
     fn an_empty_wrapper_has_no_problem() {
         assert_eq!(launch_wrapper_problem(""), None);
         assert_eq!(launch_wrapper_problem("   "), None);
+    }
+
+    #[test]
+    fn nvidia_disables_webkit_dmabuf_unless_overridden() {
+        fn value_in<'a>(entries: &'a [(String, String)], key: &str) -> Option<&'a str> {
+            entries
+                .iter()
+                .rev()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value.as_str())
+        }
+        let state: AppState = gtk::glib::Object::new();
+
+        let nvidia_default = rosemary_environment_for(&state, Client::Player, true, false);
+        assert_eq!(
+            value_in(&nvidia_default, WEBKIT_DISABLE_DMABUF_VARIABLE),
+            Some("1")
+        );
+        assert_eq!(
+            value_in(&nvidia_default, "WEBKIT_DISABLE_COMPOSITING_MODE"),
+            None
+        );
+
+        let host_override = rosemary_environment_for(&state, Client::Player, true, true);
+        assert_eq!(
+            value_in(&host_override, WEBKIT_DISABLE_DMABUF_VARIABLE),
+            None
+        );
+
+        let non_nvidia = rosemary_environment_for(&state, Client::Player, false, false);
+        assert_eq!(value_in(&non_nvidia, WEBKIT_DISABLE_DMABUF_VARIABLE), None);
+
+        let window_default = web_window_environment(&state, Client::Player, true, false);
+        assert_eq!(
+            value_in(&window_default, WEBKIT_DISABLE_DMABUF_VARIABLE),
+            Some("1")
+        );
+    }
+
+    #[test]
+    fn child_commands_scrub_preload_libraries_and_pass_trace_flag() {
+        let state: AppState = gtk::glib::Object::new();
+        let command = rosemary_command(&state, Client::Player, Path::new("/rosemary")).unwrap();
+        assert!(
+            command
+                .get_envs()
+                .any(|(k, v)| k == LD_PRELOAD_VARIABLE && v.is_none())
+        );
+        assert!(
+            command
+                .get_envs()
+                .any(|(k, v)| k == DYLD_INSERT_LIBRARIES_VARIABLE && v.is_none())
+        );
+
+        assert_eq!(sent_to_rosemary(&state, ONCA_TRACE_PASSES_VARIABLE), None);
+        state.set_onca_trace_passes(true);
+        assert_eq!(
+            sent_to_rosemary(&state, ONCA_TRACE_PASSES_VARIABLE).as_deref(),
+            Some("1")
+        );
     }
 }

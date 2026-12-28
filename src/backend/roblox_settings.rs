@@ -4,6 +4,7 @@ use super::prefix;
 use crate::state::{AppState, RobloxSetting, RobloxSettings, SettingKind, SettingValue};
 use anyhow::{Context, bail};
 use document::Property;
+use gtk::glib;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
@@ -14,7 +15,21 @@ const USERS_INSIDE_PREFIX: &str = "root/Users";
 const ROBLOX_INSIDE_USER: &str = "Library/Roblox";
 const FILE_NAME_START: &str = "GlobalBasicSettings_";
 const FILE_NAME_END: &str = ".xml";
+const DEFAULT_SETTINGS_FILE: &str = "GlobalBasicSettings_13.xml";
 const UNFINISHED_EXTENSION: &str = "xml.partial";
+const UNCAPPED_ROBLOX_FPS: i64 = 240;
+const MANUAL_MAX_SAVED_QUALITY: i64 = 10;
+const MANUAL_MAX_ENGINE_QUALITY: i64 = 21;
+const QUALITY_OPTIMIZATION_MODE: i64 = 2;
+
+const MINIMAL_SETTINGS_XML: &str = "<roblox xmlns:xmime=\"http://www.w3.org/2005/05/xmlmime\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://www.roblox.com/roblox.xsd\" version=\"4\">\n\
+\t<External>null</External>\n\
+\t<External>nil</External>\n\
+\t<Item class=\"UserGameSettings\" referent=\"RBX00000000000000000000000000000000\">\n\
+\t\t<Properties>\n\
+\t\t</Properties>\n\
+\t</Item>\n\
+</roblox>\n";
 
 pub fn refresh(state: &AppState) {
     let settings = prefix::location_of(&state.prefix())
@@ -32,6 +47,56 @@ pub fn change(state: &AppState, setting: RobloxSetting, value: SettingValue) {
         state.notify_roblox_settings();
         state.report_error(&format!("{error:#}"));
     }
+}
+
+pub fn sync_for_launch(
+    prefix_directory: &Path,
+    fps_limit: u32,
+    force_max_graphics: bool,
+) -> anyhow::Result<()> {
+    let target_fps = if fps_limit > 0 {
+        i64::from(fps_limit)
+    } else {
+        UNCAPPED_ROBLOX_FPS
+    };
+    let mut updates = vec![(
+        RobloxSetting::integer("FramerateCap"),
+        SettingValue::Integer(target_fps),
+    )];
+    if force_max_graphics {
+        updates.push((
+            RobloxSetting::token("SavedQualityLevel"),
+            SettingValue::Integer(MANUAL_MAX_SAVED_QUALITY),
+        ));
+        updates.push((
+            RobloxSetting::integer("GraphicsQualityLevel"),
+            SettingValue::Integer(MANUAL_MAX_ENGINE_QUALITY),
+        ));
+        updates.push((
+            RobloxSetting::token("GraphicsOptimizationMode"),
+            SettingValue::Integer(QUALITY_OPTIMIZATION_MODE),
+        ));
+    }
+
+    if let Some(existing_file) = settings_file(prefix_directory) {
+        let xml = fs::read_to_string(&existing_file)
+            .with_context(|| format!("Couldn't read {}", existing_file.display()))?;
+        let changed = apply_launch_updates(&xml, &updates)?;
+        if changed != xml {
+            replace_contents(&existing_file, &changed)
+                .with_context(|| format!("Couldn't write {}", existing_file.display()))?;
+        }
+        return Ok(());
+    }
+
+    let target_file = default_settings_file_path(prefix_directory);
+    if let Some(parent) = target_file.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("Couldn't create {}", parent.display()))?;
+    }
+    let contents = apply_launch_updates(MINIMAL_SETTINGS_XML, &updates)?;
+    write_new_contents(&target_file, &contents)
+        .with_context(|| format!("Couldn't create {}", target_file.display()))
 }
 
 fn try_change(state: &AppState, setting: RobloxSetting, value: SettingValue) -> anyhow::Result<()> {
@@ -68,6 +133,30 @@ fn settings_file(prefix_directory: &Path) -> Option<PathBuf> {
         .map(|(_, file)| file)
 }
 
+fn default_settings_file_path(prefix_directory: &Path) -> PathBuf {
+    let users_dir = prefix_directory.join(USERS_INSIDE_PREFIX);
+    let existing_user = fs::read_dir(&users_dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .find(|name| !name.starts_with('.') && name != "Shared");
+    let user_name = existing_user.unwrap_or_else(|| {
+        let raw = glib::user_name();
+        let candidate = raw.to_string_lossy();
+        if candidate.is_empty() || candidate.contains('/') {
+            "user".to_owned()
+        } else {
+            candidate.into_owned()
+        }
+    });
+    users_dir
+        .join(user_name)
+        .join(ROBLOX_INSIDE_USER)
+        .join(DEFAULT_SETTINGS_FILE)
+}
+
 fn file_version(file_name: &str) -> Option<u32> {
     file_name
         .strip_prefix(FILE_NAME_START)?
@@ -96,6 +185,17 @@ fn save(file: &Path, setting: RobloxSetting, value: SettingValue) -> anyhow::Res
     Ok(())
 }
 
+fn apply_launch_updates(
+    xml: &str,
+    updates: &[(RobloxSetting, SettingValue)],
+) -> anyhow::Result<String> {
+    let mut current = xml.to_owned();
+    for &(setting, value) in updates {
+        current = with_or_insert_value(&current, setting, value)?;
+    }
+    Ok(current)
+}
+
 fn values_in(xml: &str) -> anyhow::Result<BTreeMap<(String, SettingKind), SettingValue>> {
     Ok(document::settings_properties(xml)?
         .into_iter()
@@ -119,6 +219,63 @@ fn with_value(xml: &str, setting: RobloxSetting, value: SettingValue) -> anyhow:
     let mut changed = xml.to_owned();
     changed.replace_range(property.value, &text);
     Ok(changed)
+}
+
+fn with_or_insert_value(
+    xml: &str,
+    setting: RobloxSetting,
+    value: SettingValue,
+) -> anyhow::Result<String> {
+    let name = setting.name;
+    let text = value_text(setting.kind, value)
+        .with_context(|| format!("{value:?} isn't a valid value for {name}."))?;
+    if let Some(property) = document::settings_properties(xml)?
+        .into_iter()
+        .find(|property| property.name == name && kind_of(property) == Some(setting.kind))
+    {
+        let mut changed = xml.to_owned();
+        changed.replace_range(property.value, &text);
+        return Ok(changed);
+    }
+
+    let tag = xml_tag(setting.kind)
+        .with_context(|| format!("{name} cannot be inserted as a scalar XML element."))?;
+    let close_offset = document::properties_close_offset(xml)?;
+    let prefix = &xml[..close_offset];
+    let (insert_at, entry) = match prefix.rfind('\n') {
+        Some(nl) if prefix[nl + 1..].chars().all(|c| c == '\t' || c == ' ') => {
+            let close_indent = &prefix[nl + 1..];
+            let child_indent = if close_indent.contains('\t') {
+                format!("{close_indent}\t")
+            } else {
+                format!("{close_indent}  ")
+            };
+            (
+                nl + 1,
+                format!("{child_indent}<{tag} name=\"{name}\">{text}</{tag}>\n"),
+            )
+        }
+        _ => (
+            close_offset,
+            format!("<{tag} name=\"{name}\">{text}</{tag}>"),
+        ),
+    };
+
+    let mut changed = String::with_capacity(xml.len() + entry.len());
+    changed.push_str(&xml[..insert_at]);
+    changed.push_str(&entry);
+    changed.push_str(&xml[insert_at..]);
+    Ok(changed)
+}
+
+fn xml_tag(kind: SettingKind) -> Option<&'static str> {
+    match kind {
+        SettingKind::Toggle => Some("bool"),
+        SettingKind::Integer => Some("int"),
+        SettingKind::Token => Some("token"),
+        SettingKind::Decimal => Some("float"),
+        SettingKind::VectorX | SettingKind::VectorY => None,
+    }
 }
 
 fn kind_of(property: &Property) -> Option<SettingKind> {
@@ -165,6 +322,20 @@ fn replace_contents(file: &Path, contents: &str) -> std::io::Result<()> {
     let unfinished = target.with_extension(UNFINISHED_EXTENSION);
     let written = write_synced(&unfinished, contents, fs::metadata(&target)?.permissions())
         .and_then(|()| fs::rename(&unfinished, &target));
+    if written.is_err() {
+        let _ = fs::remove_file(&unfinished);
+    }
+    written
+}
+
+fn write_new_contents(file: &Path, contents: &str) -> std::io::Result<()> {
+    let unfinished = file.with_extension(UNFINISHED_EXTENSION);
+    let written = (|| -> std::io::Result<()> {
+        let mut handle = File::create(&unfinished)?;
+        handle.write_all(contents.as_bytes())?;
+        handle.sync_all()?;
+        fs::rename(&unfinished, file)
+    })();
     if written.is_err() {
         let _ = fs::remove_file(&unfinished);
     }
@@ -346,5 +517,81 @@ mod tests {
         prefix.add("another", "GlobalBasicSettings_12.xml");
 
         assert_eq!(settings_file(&prefix.0), Some(newest));
+    }
+
+    #[test]
+    fn syncs_fps_and_manual_max_graphics_into_existing_file_preserving_unrelated_entries() {
+        let prefix = TemporaryPrefix::new("sync-existing");
+        let file = prefix.add("someone", "GlobalBasicSettings_13.xml");
+
+        sync_for_launch(&prefix.0, 160, true).unwrap();
+
+        let written = fs::read_to_string(&file).unwrap();
+        assert!(written.contains(r#"<string name="Unmanaged">a &lt;b&gt; &amp; c</string>"#));
+        assert!(written.contains("<SharedStrings></SharedStrings>"));
+
+        let parsed = load(&file);
+        assert_eq!(parsed.get(FRAME_RATE), Some(SettingValue::Integer(160)));
+        assert_eq!(
+            parsed.get(RobloxSetting::token("SavedQualityLevel")),
+            Some(SettingValue::Integer(10))
+        );
+        assert_eq!(
+            parsed.get(RobloxSetting::integer("GraphicsQualityLevel")),
+            Some(SettingValue::Integer(21))
+        );
+        assert_eq!(
+            parsed.get(RobloxSetting::token("GraphicsOptimizationMode")),
+            Some(SettingValue::Integer(2))
+        );
+        assert_eq!(parsed.get(FULLSCREEN), Some(SettingValue::Toggle(false)));
+        assert_eq!(
+            parsed.get(RobloxSetting::vector_y("MouseSensitivityFirstPerson")),
+            Some(SettingValue::Decimal(2.0))
+        );
+    }
+
+    #[test]
+    fn syncs_uncapped_fps_as_240_and_leaves_graphics_alone_when_max_disabled() {
+        let prefix = TemporaryPrefix::new("sync-fps-only");
+        let file = prefix.add("someone", "GlobalBasicSettings_13.xml");
+
+        sync_for_launch(&prefix.0, 0, false).unwrap();
+
+        let parsed = load(&file);
+        assert_eq!(parsed.get(FRAME_RATE), Some(SettingValue::Integer(240)));
+        assert_eq!(
+            parsed.get(RobloxSetting::token("SavedQualityLevel")),
+            Some(SettingValue::Integer(3))
+        );
+        assert_eq!(
+            parsed.get(RobloxSetting::integer("GraphicsQualityLevel")),
+            None
+        );
+    }
+
+    #[test]
+    fn creates_minimal_settings_file_in_brand_new_prefix() {
+        let prefix = TemporaryPrefix::new("sync-new");
+        fs::create_dir_all(prefix.0.join(USERS_INSIDE_PREFIX).join("player")).unwrap();
+
+        sync_for_launch(&prefix.0, 165, true).unwrap();
+
+        let created = settings_file(&prefix.0).expect("settings file should be created");
+        assert!(created.ends_with("root/Users/player/Library/Roblox/GlobalBasicSettings_13.xml"));
+        let parsed = load(&created);
+        assert_eq!(parsed.get(FRAME_RATE), Some(SettingValue::Integer(165)));
+        assert_eq!(
+            parsed.get(RobloxSetting::token("SavedQualityLevel")),
+            Some(SettingValue::Integer(10))
+        );
+        assert_eq!(
+            parsed.get(RobloxSetting::integer("GraphicsQualityLevel")),
+            Some(SettingValue::Integer(21))
+        );
+        assert_eq!(
+            parsed.get(RobloxSetting::token("GraphicsOptimizationMode")),
+            Some(SettingValue::Integer(2))
+        );
     }
 }

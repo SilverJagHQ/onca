@@ -30,8 +30,19 @@ impl OpenElement<'_> {
 }
 
 pub fn settings_properties(xml: &str) -> anyhow::Result<Vec<Property<'_>>> {
+    Ok(parse_settings_document(xml)?.0)
+}
+
+pub fn properties_close_offset(xml: &str) -> anyhow::Result<usize> {
+    parse_settings_document(xml)?
+        .1
+        .context("The file has no UserGameSettings Properties section.")
+}
+
+fn parse_settings_document(xml: &str) -> anyhow::Result<(Vec<Property<'_>>, Option<usize>)> {
     let mut open: Vec<OpenElement> = Vec::new();
     let mut properties = Vec::new();
+    let mut properties_close = None;
     let mut found_settings = false;
     let mut closed_root = false;
     let mut position = 0;
@@ -66,6 +77,12 @@ pub fn settings_properties(xml: &str) -> anyhow::Result<Vec<Property<'_>>> {
                 bail!("<{}> is closed by </{}>.", element.tag, tag.trim_end());
             }
             closed_root = open.is_empty();
+            if element.tag == PROPERTIES_TAG
+                && open.last().is_some_and(OpenElement::is_settings_item)
+                && properties_close.is_none()
+            {
+                properties_close = Some(start);
+            }
             if !element.has_markup_inside
                 && let Some((kind, name, component)) = setting_closed_by(&element, &open)
             {
@@ -107,7 +124,7 @@ pub fn settings_properties(xml: &str) -> anyhow::Result<Vec<Property<'_>>> {
     if !found_settings {
         bail!("The file has no {SETTINGS_ITEM_CLASS}.");
     }
-    Ok(properties)
+    Ok((properties, properties_close))
 }
 
 fn setting_closed_by<'a>(
@@ -203,6 +220,10 @@ mod tests {
         assert_eq!(properties[2].component, Some("Y"));
         assert_eq!(&xml[properties[2].value.clone()], "6");
         assert_eq!(properties[3].kind, "bool");
+
+        let close = properties_close_offset(xml).unwrap();
+        assert!(xml[close..].starts_with("</Properties>"));
+        assert!(xml[..close].contains("SingleQuoted"));
     }
 
     #[test]

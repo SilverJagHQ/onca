@@ -55,7 +55,7 @@ pub const AUTOMATIC_GPU: &str = "Automatic";
 pub const TEXT_SIZES: std::ops::RangeInclusive<u32> = 80..=150;
 pub const TEXT_SIZE_STEP: u32 = 10;
 const DEFAULT_TEXT_SIZE: u32 = 100;
-pub const DEFAULT_THEME_NAME: &str = "Aurora";
+pub const DEFAULT_THEME_NAME: &str = "Onca Obsidian";
 
 const SAVE_DELAY_AFTER_LAST_CHANGE: Duration = Duration::from_millis(500);
 const PROPERTIES_THAT_DECIDE_CAN_PLAY: [&str; 4] = [
@@ -248,8 +248,14 @@ mod imp {
             tui_compact: bool,
             tui_show_logo: bool = true,
             tui_rounded_borders: bool = true,
+            welcome_completed: bool,
+            startup_chime_muted: bool,
+            onca_trace_passes: bool,
+            force_max_roblox_graphics: bool = true,
         }
         unsaved {
+            welcome_open: bool,
+            rtx_config_revision: u64,
             available_runners: Vec<String>,
             available_prefixes: Vec<String>,
             available_gpus: Vec<String>,
@@ -337,6 +343,7 @@ impl AppState {
         settings.tui_animation_speed = settings
             .tui_animation_speed
             .clamp(*TUI_ANIMATION_SPEEDS.start(), *TUI_ANIMATION_SPEEDS.end());
+        let show_welcome = !settings.welcome_completed;
         let state: Self = glib::Object::builder()
             .property("available-runners", vec![QUADRA_RUNNER.to_owned()])
             .property(
@@ -345,6 +352,7 @@ impl AppState {
             )
             .property("available-gpus", gpus_until_listed(&settings.gpu))
             .property("first-launch", !file_existed)
+            .property("welcome-open", show_welcome)
             .build();
         settings.apply_to(state.imp());
 

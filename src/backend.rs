@@ -37,9 +37,11 @@ mod release_channel;
 mod req_agent;
 mod roblox;
 mod roblox_settings;
+pub mod rtx_config;
 mod runners;
 mod server_history;
 mod server_location;
+pub mod startup_chime;
 mod telemetry;
 pub mod themes;
 mod updater;
@@ -70,6 +72,7 @@ pub use quadra_rosemary::{
     load_releases as load_rosemary_releases, pinned_runner_name,
 };
 pub use roblox_settings::{change as change_roblox_setting, refresh as reload_roblox_settings};
+pub use runners::{ONCA_RUNNER, onca_rosemary_executable};
 pub use server_history::forget_all as forget_server_history;
 pub use updater::{can_update_itself, check as check_for_updates, install as install_update};
 pub use web_window::is_installed as web_window_is_installed;
@@ -122,7 +125,11 @@ fn start_services(state: &AppState) {
     server_location::initialize(state);
     refresh(state);
     refresh_desktop_entries(state);
-    if state.first_launch() {
+    if state.first_launch()
+        || (state.runner() == QUADRA_RUNNER
+            && !quadra_rosemary::executable().is_file()
+            && runners::onca_rosemary_executable().is_file())
+    {
         prefer_an_installed_runner(state);
     }
 }
@@ -754,6 +761,10 @@ fn refresh_selected_runner_status(state: &AppState) {
 }
 
 fn prefer_an_installed_runner(state: &AppState) {
+    if runners::onca_rosemary_executable().is_file() {
+        state.set_runner(runners::ONCA_RUNNER);
+        return;
+    }
     let quadra_rosemary_is_missing = !quadra_rosemary::executable().is_file();
     let other_installed_runner = runners::discover(&state.custom_runner_path())
         .into_iter()

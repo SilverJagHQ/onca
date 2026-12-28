@@ -5,9 +5,19 @@ use serde::Deserialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub const ONCA_RUNNER: &str = "Onca RTX Ultra (rosemary-fork)";
 pub const SYSTEM_RUNNER: &str = "System";
 
 const BUTTER_RUNNER_MANIFEST: &str = "runner.toml";
+
+pub fn onca_rosemary_executable() -> PathBuf {
+    gtk::glib::home_dir()
+        .join("Projects")
+        .join("rosemary-fork")
+        .join("target")
+        .join("release")
+        .join("rosemary")
+}
 
 #[derive(Debug, Clone)]
 pub struct Runner {
@@ -44,6 +54,14 @@ impl Runner {
 
 pub fn discover(custom_runner_path: &str) -> Vec<Runner> {
     let mut runners = Vec::new();
+
+    let onca_executable = onca_rosemary_executable();
+    if onca_executable.is_file() {
+        runners.push(Runner {
+            name: ONCA_RUNNER.to_owned(),
+            executable: onca_executable,
+        });
+    }
 
     runners.push(Runner {
         name: QUADRA_RUNNER.to_owned(),

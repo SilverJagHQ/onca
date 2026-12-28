@@ -13,7 +13,8 @@ pub const PROPERTIES_THAT_DECIDE_STATUS: [&str; 10] = [
     "studio-version",
 ];
 
-const QUADRA_VERSION: &str = env!("CARGO_PKG_VERSION");
+const ONCA_VERSION: &str = "0.1.0";
+const BASE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn status_text(state: &AppState, client: Client) -> String {
     let is_opening = state.session(client) == Session::Opening;
@@ -35,10 +36,11 @@ pub fn status_text(state: &AppState, client: Client) -> String {
         format!("Opening {}…", client.name())
     } else if state.is_installed(client) {
         format!(
-            "{} {} • Quadra {}",
+            "{} {} • Onca {} (base {})",
             client.name(),
             state.version_of(client),
-            QUADRA_VERSION
+            ONCA_VERSION,
+            BASE_VERSION
         )
     } else {
         format!("{} isn't installed", client.name())

@@ -6,7 +6,9 @@ use gtk::glib;
 const PROPERTIES_THAT_DECIDE_PLAYTIME: [&str; 2] = ["show-playtime", "playtime-seconds"];
 
 pub fn playtime_label(state: &AppState) -> gtk::Label {
-    let label = gtk::Label::builder().css_classes(["dimmed"]).build();
+    let label = gtk::Label::builder()
+        .css_classes(["dimmed", "onca-tabular-mono"])
+        .build();
 
     state.follow_properties(
         &PROPERTIES_THAT_DECIDE_PLAYTIME,

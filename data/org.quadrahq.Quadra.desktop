@@ -1,10 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Quadra
-Comment=Run Roblox on Linux
+Name=Onca
+Comment=Run Roblox on Linux with Onca RTX Ultra
 Exec=quadra
 Icon=org.quadrahq.Quadra
-Keywords=roblox;game;gaming;social;experience;launcher;
+Keywords=onca;roblox;game;gaming;social;experience;launcher;
 Categories=GNOME;GTK;Game;
 Terminal=false
 StartupNotify=true
+StartupWMClass=org.quadrahq.Quadra

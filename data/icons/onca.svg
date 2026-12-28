@@ -1,0 +1,314 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="ringGunmetal" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#64748b"/>
+      <stop offset="28%" stop-color="#475569"/>
+      <stop offset="56%" stop-color="#334155"/>
+      <stop offset="82%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+
+    <linearGradient id="ringSheenFacet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.44"/>
+      <stop offset="34%" stop-color="#64748b" stop-opacity="0.12"/>
+      <stop offset="70%" stop-color="#0f172a" stop-opacity="0.0"/>
+      <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.24"/>
+    </linearGradient>
+
+    <linearGradient id="ringOuterBevel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f1f5f9" stop-opacity="0.96"/>
+      <stop offset="44%" stop-color="#cbd5e1" stop-opacity="0.72"/>
+      <stop offset="76%" stop-color="#475569" stop-opacity="0.74"/>
+      <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.88"/>
+    </linearGradient>
+
+    <linearGradient id="ringInnerBevel" x1="100%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.92"/>
+      <stop offset="48%" stop-color="#334155" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#020617" stop-opacity="0.96"/>
+    </linearGradient>
+
+    <linearGradient id="jaguarChrome" x1="36%" y1="0%" x2="64%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="20%" stop-color="#f8fafc"/>
+      <stop offset="46%" stop-color="#cbd5e1"/>
+      <stop offset="70%" stop-color="#64748b"/>
+      <stop offset="88%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+
+    <linearGradient id="chromeTopBlade" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1.0"/>
+      <stop offset="52%" stop-color="#f8fafc" stop-opacity="0.84"/>
+      <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <linearGradient id="shoulderFacet" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.90"/>
+      <stop offset="44%" stop-color="#e2e8f0" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#475569" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <linearGradient id="haunchFacet" x1="18%" y1="0%" x2="82%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.84"/>
+      <stop offset="48%" stop-color="#cbd5e1" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#334155" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <linearGradient id="underFacet" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#334155" stop-opacity="0.0"/>
+      <stop offset="42%" stop-color="#1e293b" stop-opacity="0.52"/>
+      <stop offset="84%" stop-color="#0f172a" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#334155" stop-opacity="0.62"/>
+    </linearGradient>
+
+    <linearGradient id="farForeShade" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" stop-opacity="0.0"/>
+      <stop offset="32%" stop-color="#1e293b" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.72"/>
+    </linearGradient>
+
+    <linearGradient id="farHindShade" x1="100%" y1="12%" x2="0%" y2="88%">
+      <stop offset="0%" stop-color="#1e293b" stop-opacity="0.0"/>
+      <stop offset="32%" stop-color="#1e293b" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.70"/>
+    </linearGradient>
+
+    <linearGradient id="platinumRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1.0"/>
+      <stop offset="60%" stop-color="#f8fafc" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#e2e8f0" stop-opacity="0.82"/>
+    </linearGradient>
+
+    <linearGradient id="jaguarOutline" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.78"/>
+      <stop offset="48%" stop-color="#475569" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.82"/>
+    </linearGradient>
+
+    <filter id="ringShadow" x="-18%" y="-18%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="7" stdDeviation="6.5" flood-color="#020617" flood-opacity="0.54"/>
+    </filter>
+
+    <filter id="leaperShadow" x="-18%" y="-18%" width="142%" height="142%">
+      <feDropShadow dx="-4" dy="10" stdDeviation="7" flood-color="#020617" flood-opacity="0.74"/>
+    </filter>
+
+    <mask id="ringClawMask">
+      <rect x="0" y="0" width="512" height="512" fill="#ffffff"/>
+      <path fill="#000000" d="
+        M 232 118
+        Q 274 150 318 200
+        Q 264 166 232 118 Z"/>
+      <path fill="#000000" d="
+        M 266 116
+        Q 320 156 372 216
+        Q 310 174 266 116 Z"/>
+      <path fill="#000000" d="
+        M 304 116
+        Q 342 146 372 184
+        Q 332 158 304 116 Z"/>
+    </mask>
+
+    <path id="ringBody" d="
+      M 150 128 H 338 A 24 24 0 0 1 362 152 V 340 A 24 24 0 0 1 338 364 H 150 A 24 24 0 0 1 126 340 V 152 A 24 24 0 0 1 150 128 Z
+      M 210 202 A 9 9 0 0 0 201 211 V 281 A 9 9 0 0 0 210 290 H 278 A 9 9 0 0 0 287 281 V 211 A 9 9 0 0 0 278 202 Z"/>
+
+    <path id="jaguarSilhouette" fill-rule="evenodd" d="
+      M 84 -46
+      L 75 -56
+      C 84 -59 93 -58 101 -52
+      L 111 -57
+      C 116 -57 119 -53 119 -48
+      L 127 -49
+      L 138 -48
+      L 145 -43
+      L 159 -37
+      C 162 -34 161 -28 156 -26
+      L 150 -25
+      L 148 -18
+      L 144 -24
+      L 129 -22
+      L 144 -16
+      L 148 -13
+      C 145 -9 138 -8 128 -9
+      L 112 -11
+      L 96 -10
+      C 93 -9 92 -6 95 -4
+      C 116 -12 140 -13 163 -7
+      L 178 0
+      C 188 4 194 11 192 20
+      L 186 24
+      C 186 18 184 14 180 12
+      L 181 20
+      L 174 20
+      C 173 14 169 9 162 7
+      C 148 3 132 2 117 6
+      L 108 10
+      C 127 16 146 25 162 36
+      C 170 42 174 50 169 58
+      L 163 60
+      C 164 54 162 50 158 47
+      L 157 54
+      L 150 53
+      C 150 47 146 42 139 38
+      C 126 30 113 26 99 24
+      L 86 24
+      L 71 34
+      C 54 40 36 36 18 25
+      C -2 15 -22 11 -40 14
+      C -51 16 -58 22 -63 32
+      L -74 47
+      L -88 53
+      L -98 62
+      L -104 59
+      L -129 70
+      L -137 74
+      L -141 80
+      L -146 78
+      L -145 73
+      L -153 82
+      C -160 76 -159 68 -150 63
+      L -127 54
+      L -100 43
+      C -92 36 -89 29 -91 21
+      C -115 23 -139 29 -160 37
+      L -168 41
+      L -172 47
+      L -177 45
+      L -176 40
+      L -184 48
+      C -191 42 -190 34 -181 29
+      L -157 21
+      L -129 10
+      L -117 2
+      C -105 -3 -95 -8 -89 -14
+      C -106 -22 -128 -23 -154 -21
+      C -182 -19 -206 -25 -223 -43
+      L -226 -47
+      L -220 -45
+      C -205 -33 -184 -30 -156 -32
+      C -126 -34 -99 -36 -70 -31
+      C -42 -26 -14 -27 14 -36
+      C 40 -44 58 -52 72 -51
+      C 78 -51 82 -49 84 -46
+      Z
+      M 122 -42
+      L 140 -39
+      L 129 -36
+      Z"/>
+
+    <clipPath id="jaguarClip">
+      <use href="#jaguarSilhouette"/>
+    </clipPath>
+  </defs>
+
+  <g filter="url(#ringShadow)">
+    <g transform="rotate(-20 244 246)">
+      <g mask="url(#ringClawMask)">
+        <use href="#ringBody" fill="url(#ringGunmetal)" fill-rule="evenodd"/>
+        <use href="#ringBody" fill="url(#ringSheenFacet)" fill-rule="evenodd"/>
+        <rect x="129" y="131" width="230" height="230" rx="21.5" ry="21.5" fill="none" stroke="url(#ringOuterBevel)" stroke-width="3.2"/>
+        <rect x="199" y="200" width="90" height="92" rx="10.5" ry="10.5" fill="none" stroke="url(#ringInnerBevel)" stroke-width="3.2"/>
+      </g>
+    </g>
+  </g>
+
+  <g filter="url(#leaperShadow)" transform="translate(260 274) rotate(-26) scale(1.10)">
+    <use href="#jaguarSilhouette" fill="url(#jaguarChrome)" fill-rule="evenodd"/>
+
+    <g clip-path="url(#jaguarClip)">
+      <path fill="url(#chromeTopBlade)" d="
+        M -228 -48
+        C -205 -32 -176 -31 -144 -32
+        C -112 -33 -86 -34 -56 -29
+        C -24 -24 6 -30 42 -42
+        L 80 -54
+        L 114 -60
+        L 162 -37
+        L 158 -26
+        C 134 -31 112 -34 86 -34
+        C 54 -34 22 -24 -16 -18
+        C -56 -12 -96 -20 -142 -23
+        C -180 -25 -208 -28 -228 -42
+        Z"/>
+
+      <path fill="url(#shoulderFacet)" d="
+        M 28 -36
+        C 56 -42 84 -36 108 -19
+        C 128 -7 156 -8 190 8
+        L 186 20
+        C 156 4 126 0 98 8
+        C 74 15 50 15 28 3
+        C 14 -6 14 -28 28 -36
+        Z"/>
+
+      <path fill="url(#haunchFacet)" d="
+        M -86 -24
+        C -60 -20 -44 -4 -54 22
+        C -62 40 -78 49 -98 56
+        L -146 76
+        L -148 62
+        L -100 42
+        C -82 32 -73 14 -78 -4
+        C -82 -13 -89 -18 -96 -20
+        Z"/>
+
+      <path fill="url(#farForeShade)" d="
+        M 105 9
+        C 126 16 148 26 174 44
+        L 166 64
+        L 112 32
+        L 94 24
+        C 96 17 100 12 105 9
+        Z"/>
+
+      <path fill="url(#farHindShade)" d="
+        M -89 -14
+        C -112 -2 -144 12 -192 30
+        L -190 50
+        C -146 34 -116 25 -91 21
+        C -88 10 -88 -2 -89 -14
+        Z"/>
+
+      <path fill="url(#underFacet)" d="
+        M -212 14
+        C -150 10 -78 4 -16 7
+        C 32 10 70 18 110 12
+        C 138 8 164 10 198 24
+        L 198 92
+        L -212 92
+        Z"/>
+
+      <path fill="none" stroke="url(#platinumRim)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="
+        M -220 -45
+        C -205 -33 -184 -30 -156 -32
+        C -126 -34 -99 -36 -70 -31
+        C -42 -26 -14 -27 14 -36
+        C 40 -44 58 -52 72 -51
+        C 78 -51 82 -49 84 -46
+        L 75 -56
+        C 84 -59 93 -58 101 -52
+        L 111 -57
+        C 116 -57 119 -53 119 -48
+        L 127 -49
+        L 138 -48
+        L 145 -43
+        L 159 -37
+        M 95 -4
+        C 116 -12 140 -13 163 -7
+        L 178 0
+        C 188 4 194 11 192 20
+        M 108 10
+        C 127 16 146 25 162 36
+        C 170 42 174 50 169 58"/>
+    </g>
+
+    <use href="#jaguarSilhouette" fill="none" stroke="url(#jaguarOutline)" stroke-width="1.15" stroke-linejoin="round"/>
+    <path fill="none" stroke="#1e293b" stroke-opacity="0.72" stroke-width="0.95" stroke-linejoin="round" d="
+      M 122 -42
+      L 140 -39
+      L 129 -36
+      Z"/>
+  </g>
+</svg>

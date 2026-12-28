@@ -3,11 +3,12 @@ use crate::state::{AppState, Client};
 use adw::prelude::*;
 use gtk::glib;
 
-const ACTION_STYLE_CLASSES: [&str; 2] = ["suggested-action", "destructive-action"];
+const ACTION_STYLE_CLASSES: [&str; 3] =
+    ["onca-launch-btn", "suggested-action", "destructive-action"];
 
 fn style_class(action: PlayAction) -> Option<&'static str> {
     match action {
-        PlayAction::Install(_) | PlayAction::Play(_) => Some("suggested-action"),
+        PlayAction::Install(_) | PlayAction::Play(_) => Some("onca-launch-btn"),
         PlayAction::Stop(_) => Some("destructive-action"),
         PlayAction::Opening | PlayAction::Stopping => None,
     }

@@ -6,6 +6,7 @@ use crate::components::grid_backdrop::grid_backdrop;
 use crate::components::header::bar;
 use crate::components::launch_window::launch_window;
 use crate::components::line_field_backdrop::line_field_backdrop;
+use crate::components::onca_intro::{EmblemMode, OncaEmblem};
 use crate::components::play_action::PlayAction;
 use crate::components::scene_backdrop::scene_backdrop;
 use crate::components::tray::{TrayIcon, TrayRequest};
@@ -13,6 +14,7 @@ use crate::components::update_banner::update_banner;
 use crate::pages::home::home_page;
 use crate::pages::servers::servers_page;
 use crate::pages::settings::settings_page;
+use crate::pages::welcome::welcome_view;
 use crate::state::{AppState, Client, LaunchMode};
 use crate::utils::{run_after_first_frame, show_only_while_roblox_is_selected};
 use adw::{Application, ApplicationWindow, ToolbarView, ViewStack, prelude::*};
@@ -315,18 +317,72 @@ fn window(app: &Application, state: &AppState, pages: &ViewStack) -> Application
         .bind_property("visible", &scrim, "visible")
         .sync_create()
         .build();
+    let initial_emblem_mode = if state.welcome_open() {
+        EmblemMode::WelcomeHero
+    } else {
+        emblem_mode_for_page(pages)
+    };
+    let emblem = OncaEmblem::new(initial_emblem_mode);
+
+    let root_stack = gtk::Stack::builder()
+        .transition_type(gtk::StackTransitionType::Crossfade)
+        .transition_duration(280)
+        .hexpand(true)
+        .vexpand(true)
+        .build();
+    let welcome = welcome_view(state, &emblem);
+    root_stack.add_named(&toolbar_view, Some("main"));
+    root_stack.add_named(&welcome, Some("welcome"));
+    root_stack.set_visible_child_name(if state.welcome_open() {
+        "welcome"
+    } else {
+        "main"
+    });
+    state.connect_notify_local(
+        Some("welcome-open"),
+        glib::clone!(
+            #[weak]
+            root_stack,
+            #[weak]
+            pages,
+            #[strong]
+            emblem,
+            move |state, _| {
+                if state.welcome_open() {
+                    root_stack.set_visible_child_name("welcome");
+                } else {
+                    root_stack.set_visible_child_name("main");
+                    emblem.set_mode(emblem_mode_for_page(&pages));
+                }
+            }
+        ),
+    );
+    pages.connect_visible_child_name_notify(glib::clone!(
+        #[weak]
+        state,
+        #[strong]
+        emblem,
+        move |pages| {
+            if !state.welcome_open() {
+                emblem.set_mode(emblem_mode_for_page(pages));
+            }
+        }
+    ));
+
     backdrop.add_overlay(&picture);
     backdrop.add_overlay(&scrim);
     backdrop.add_overlay(&scene_backdrop(state));
     backdrop.add_overlay(&line_field_backdrop(state));
-    backdrop.add_overlay(&toolbar_view);
-    backdrop.set_measure_overlay(&toolbar_view, true);
+    backdrop.add_overlay(&root_stack);
+    backdrop.set_measure_overlay(&root_stack, true);
+    backdrop.add_overlay(&emblem.widget);
 
     let window = ApplicationWindow::builder()
         .application(app)
-        .title("Quadra")
-        .default_width(800)
-        .default_height(600)
+        .title("Onca")
+        .icon_name(crate::APP_ID)
+        .default_width(920)
+        .default_height(680)
         .hide_on_close(true)
         .content(&backdrop)
         .build();
@@ -339,4 +395,12 @@ fn window(app: &Application, state: &AppState, pages: &ViewStack) -> Application
     show_errors_from(state, &window);
 
     window
+}
+
+fn emblem_mode_for_page(pages: &ViewStack) -> EmblemMode {
+    match pages.visible_child_name().as_deref() {
+        Some("servers") => EmblemMode::Servers,
+        Some("settings") => EmblemMode::Settings,
+        _ => EmblemMode::Home,
+    }
 }

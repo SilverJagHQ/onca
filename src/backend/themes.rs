@@ -44,7 +44,8 @@ pub struct ImportedTheme {
 }
 
 /// Themes that ship with Quadra. Files in the themes folder can replace them.
-const BUNDLED: [&str; 11] = [
+const BUNDLED: [&str; 12] = [
+    include_str!("../../data/themes/onca-obsidian.css"),
     include_str!("../../data/themes/aurora.css"),
     include_str!("../../data/themes/wave.css"),
     include_str!("../../data/themes/ember.css"),

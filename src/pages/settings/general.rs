@@ -9,23 +9,46 @@ use super::support::support_group;
 use super::updates::launcher_version_row;
 use crate::state::{AppState, LaunchMode};
 use adw::prelude::*;
+use gtk::glib;
 
 pub fn general_section(state: &AppState) -> gtk::Box {
-    let group = adw::PreferencesGroup::builder().title("Quadra").build();
+    let group = adw::PreferencesGroup::builder().title("Onca").build();
 
-    let launch_mode_row = choice_row::<LaunchMode>(state, "launch-mode", "When Quadra starts");
+    let replay_welcome_button = gtk::Button::builder()
+        .label("Replay")
+        .valign(gtk::Align::Center)
+        .css_classes(["pill"])
+        .build();
+    replay_welcome_button.connect_clicked(glib::clone!(
+        #[weak]
+        state,
+        move |_| state.set_welcome_open(true)
+    ));
+    let replay_welcome_row = adw::ActionRow::builder()
+        .title("Replay Welcome &amp; Setup Wizard")
+        .subtitle("Replay the leaping jaguar intro, startup chime, and hardware setup")
+        .activatable_widget(&replay_welcome_button)
+        .build();
+    replay_welcome_row.add_suffix(&replay_welcome_button);
+
+    let launch_mode_row = choice_row::<LaunchMode>(state, "launch-mode", "When Onca starts");
     launch_mode_row.set_subtitle("Settings stay available from the system tray");
 
     let run_in_background_row = switch_row(state, "run-in-background", "Run in the background");
-    run_in_background_row.set_subtitle("Keep Quadra in the system tray after its window closes");
+    run_in_background_row.set_subtitle("Keep Onca in the system tray after its window closes");
+
+    let mute_chime_row = switch_row(state, "startup-chime-muted", "Mute startup chime");
+    mute_chime_row.set_subtitle("Silence the procedural welcome audio on first launch or replay");
 
     let advanced_row = switch_row(state, "advanced-settings-visible", "Advanced settings");
     advanced_row.set_subtitle("Only enable if you know what you're doing.");
 
     group.add(&launcher_version_row(state));
+    group.add(&replay_welcome_row);
     group.add(&launch_mode_row);
     group.add(&interface_row(state));
     group.add(&run_in_background_row);
+    group.add(&mute_chime_row);
     group.add(&advanced_row);
 
     let discord_rich_presence_row =

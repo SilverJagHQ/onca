@@ -21,6 +21,7 @@ mod privacy;
 pub mod roblox_settings;
 pub mod rosemary;
 mod rosemary_options;
+mod rtx_ultra;
 mod search;
 mod session;
 mod studio;
@@ -37,6 +38,7 @@ use integration::integration_section;
 use mods::mods_section;
 use roblox_settings::roblox_settings_section;
 use rosemary::rosemary_section;
+use rtx_ultra::rtx_ultra_section;
 use search::search_entry;
 use studio::studio_section;
 
@@ -44,6 +46,12 @@ pub fn settings_page(state: &AppState) -> gtk::Widget {
     let stack = adw::ViewStack::new();
     stack.set_vexpand(true);
 
+    stack.add_titled_with_icon(
+        &scrollable(&rtx_ultra_section(state)),
+        Some("rtx-ultra"),
+        "RTX Ultra",
+        "applications-graphics-symbolic",
+    );
     stack.add_titled_with_icon(
         &scrollable(&general_section(state)),
         Some("general"),

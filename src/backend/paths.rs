@@ -72,6 +72,10 @@ pub fn desktop_entry_icon_file() -> PathBuf {
         .join("org.quadrahq.Quadra.png")
 }
 
+pub fn user_hicolor_icons_directory() -> PathBuf {
+    host_data_directory().join("icons").join("hicolor")
+}
+
 pub fn fast_flags_file() -> PathBuf {
     quadra_data_directory()
         .join("ClientSettings")
