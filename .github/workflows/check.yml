@@ -2,7 +2,7 @@ name: Check
 
 on:
   push:
-    branches: ["**"]
+    branches: [main, rtx-ultra]
   pull_request:
   workflow_dispatch:
 
@@ -22,7 +22,8 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             build-essential ca-certificates clang curl git lld pkg-config \
-            libadwaita-1-dev libgtk-4-dev libgtk4-layer-shell-dev
+            libadwaita-1-dev libgtk-4-dev libgtk4-layer-shell-dev \
+            libsoup-3.0-dev libwebkitgtk-6.0-dev
 
       - uses: actions/checkout@v7
 
@@ -33,10 +34,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Check formatting
-        run: cargo fmt --check
+        run: cargo fmt --all --check
 
       - name: Lint
-        run: cargo clippy --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Test
-        run: cargo test --locked
+        run: cargo test --workspace --locked

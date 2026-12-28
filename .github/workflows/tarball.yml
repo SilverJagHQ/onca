@@ -1,8 +1,6 @@
 name: Tarball
 
 on:
-  push:
-    branches: ["**"]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -24,7 +22,7 @@ jobs:
       matrix:
         include:
           - arch: x86_64
-            runner: ${{ inputs.release && 'ubuntu-24.04' || 'kvm' }}
+            runner: ubuntu-24.04
           - arch: aarch64
             runner: ubuntu-24.04-arm
     container:

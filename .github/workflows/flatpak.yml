@@ -1,8 +1,6 @@
 name: Flatpak
 
 on:
-  push:
-    branches: ["**"]
   workflow_dispatch:
   workflow_call:
     inputs:
